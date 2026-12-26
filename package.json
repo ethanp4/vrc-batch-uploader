@@ -1,0 +1,23 @@
+{
+  "name": "com.ethanp4.vrc-batch-uploader",
+  "version": "1.7.0",
+  "displayName": "VRC Batch Uploader",
+  "description": "Unattended VRChat SDK 3.x avatar batch uploader with per-platform PC/Quest tracking, live VRChat status, search & filters, single-avatar/platform upload, and fast prefab dependency change detection.",
+  "unity": "2022.3",
+  "license": "MIT",
+  "author": {
+    "name": "ethanp4 (forked from steinlogic)",
+    "url": "https://github.com/ethanp4/vrc-batch-uploader"
+  },
+  "keywords": [
+    "vrchat",
+    "avatar",
+    "batch",
+    "uploader",
+    "quest",
+    "multiplatform"
+  ],
+  "vpmDependencies": {
+    "com.vrchat.avatars": ">=3.7.0"
+  }
+}
