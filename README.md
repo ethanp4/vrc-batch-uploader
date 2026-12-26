@@ -1,56 +1,94 @@
-# VRC Batch Uploader
+# VRChat Batch Uploader
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Unity](https://img.shields.io/badge/Unity-2022.3%20LTS+-black.svg)](https://unity.com/)
+[![Unity](https://img.shields.io/badge/Unity-2022.3%20LTS+-black.svg?logo=unity)](https://unity.com/)
 
-A Unity Editor package (UPM / VCC compatible) for unattended **VRChat SDK 3.x** avatar batch uploading, built on top of [steinlogic/vrc-batch-uploader](https://github.com/steinlogic/vrc-batch-uploader) with major multiplatform, UI, and performance upgrades.
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/b48bcbd5-00d7-404f-a540-4be5faa6f543" width="800" alt="VRC Batch Uploader UI Preview">
+</p>
 
-## Features
+**VRChat Batch Uploader** is a free Unity Editor plugin (UPM / VCC compatible) built for VRChat creators. It lets you add multiple avatars to a queue for fully automated, unattended (AFK) batch uploading across both **PC (Windows)** and **Quest (Android)**.
 
-- **Per-Platform PC & Quest Tracking**
-  - Detects VRChat SDK `PerPlatformOverrides` automatically and saves per-platform fingerprints + timestamps in `UserSettings/VRCBatchUploads.json`.
-  - Clickable color-coded status pills on every row (`Win ✓ / ↑ / ⟳ / ✗`, `Quest ✓ / ↑ / ⟳ / ✗`) — click any pill to upload just that single platform without touching the rest of the queue.
-  - **Live VRChat Status (`Live: Win, Quest`)** queried directly from `VRCAvatar.UnityPackages` via the `Check Live` toolbar button or per-row `↻` button, persisted across Android ↔ Windows domain reloads.
-  - Automatic platform switching (batches all Windows uploads first, then switches to Android/ASTC, then returns to Windows).
-- **Fast, Accurate Change Detection (`Only Changed`)**
-  - Two-level prefab fingerprint cache (`Library/VRCBatchUploaderFastCache.txt`) powered by Unity's native C++ `AssetDatabase.GetAssetDependencyHash` + `PrefabUtility.GetPropertyModifications` (~4–7 ms/avatar warm vs ~150 ms full walk).
-  - Targeted `ObjectChangeEvents` invalidation — editing one avatar in the scene re-checks only that avatar (0 ms on window focus).
-  - Ignores VRChat SDK internal mutations (`unityVersion`, `animationHashSet`) and root transform/active state so opening or building an avatar never triggers false positives.
-- **Large Queue Ergonomics**
-  - Real-time **Search bar** (matches name, hierarchy path, Blueprint ID, online name, or platform) and quick filter chips (`All`, `Changed`, `Multi`, `Failed`).
-  - **Single-Avatar Upload (`▶`)** and **Open in VRChat SDK (`↗`)** buttons on every row (selects the avatar directly in the VRChat SDK Control Panel Builder dropdown).
-  - Drag-and-drop or `Scan Scene` (supports inactive avatars, automatically excludes linked Quest override objects so they never overwrite Windows slots).
-  - Missing-script pre-check, duplicate Blueprint ID detection & one-click detach, automatic retry (up to 3×), inter-upload countdown, memory cleanup between builds, and Discord/Slack/Feishu webhook notifications.
-  - Multi-language UI (`English` / `简体中文` / `日本語` / `한국어`).
+## ✨ Changes from Upstream
 
-## Requirements
+Forked from [steinlogic/vrc-batch-uploader](https://github.com/steinlogic/vrc-batch-uploader) and packaged as a native Unity Package Manager (UPM) package with major multiplatform, UI, and performance upgrades:
 
-- Unity `2022.3 LTS` or newer
-- VRChat Avatars SDK `3.7.0+` (`com.vrchat.avatars`)
+- **📱 Full Per-Platform PC & Quest Tracking:** Automatically detects VRChat SDK `PerPlatformOverrides` (Android overrides), batches all Windows builds first, switches to Android/ASTC for Quest builds, and switches back to Windows when finished. Tracks per-platform fingerprints and upload timestamps in `UserSettings/VRCBatchUploads.json`.
+- **🏷️ Clickable Per-Platform Status Pills:** Every row displays color-coded platform pills (`Win ✓ / ↑ / ⟳ / ✗`, `Quest ✓ / ↑ / ⟳ / ✗`). Click any pill to build & upload just that single platform on demand without touching the rest of the queue.
+- **☁️ Live VRChat Platform Status (`Live: Win, Quest`):** Queries `VRCAvatar.UnityPackages` directly via the `Check Live` toolbar button or per-row `↻` button to show what is actually published on VRChat's servers — persisted cleanly across Android ↔ Windows domain reloads.
+- **⚡ Fast, Accurate Change Detection (`Only Changed`):** Two-level prefab fingerprint cache (`Library/VRCBatchUploaderFastCache.txt`) powered by Unity's native C++ `AssetDatabase.GetAssetDependencyHash` + `PrefabUtility.GetPropertyModifications` (~4–7 ms/avatar warm vs ~150 ms full scene walk), plus targeted `ObjectChangeEvents` invalidation (0 ms on window focus). Automatically ignores VRChat SDK internal build mutations (`unityVersion`, `animationHashSet`) and root transform/active state so building or selecting an avatar never triggers false positives.
+- **🔎 Large-Queue Ergonomics:** Added a real-time **Search bar** (matches name, hierarchy path, Blueprint ID, online name, or platform), quick filter chips (`All`, `Changed`, `Multi`, `Failed`), a per-row **Single-Avatar Upload (`▶`)** button, and an **Open in VRChat SDK (`↗`)** button that selects the avatar directly in the VRChat SDK Control Panel Builder dropdown.
+- **📦 UPM / Git URL Package:** Packaged with `package.json` and `.asmdef` so it installs cleanly via Unity Package Manager from Git without copying scripts into `Assets/Editor/`.
 
-## Installation
+## ✨ Core Features
 
-### Option 1: Unity Package Manager (Git URL)
+- **🚀 Truly Unattended (AFK):** Deeply integrated with the latest VRChat SDK to automatically intercept and bypass the SDK's copyright confirmation ("I Agree") and commercialization reminder modals so long queues never stall mid-run.
+- **☁️ Online Data Sync:** Automatically fetches each avatar's real online name, thumbnail, and live platform availability when added to the queue, preventing accidental overwrites from mismatched local names.
+- **🆔 Blueprint ID Safety:** Blocks duplicate Blueprint IDs in real time and supports one-click **Detach** right inside the panel to turn a reused avatar into a fresh upload.
+- **👁️ Deep Scene Integration:** One-click sort by Hierarchy order, automatic exclusion of linked Quest override GameObjects during `Scan Scene` (so Quest rigs never overwrite Windows slots), and an optional "auto-hide scene object after successful upload" toggle.
+- **🛡️ Pre-Flight Safety Checks:** Instantly catches `Missing Script` errors before building so the SDK never hangs mid-queue; supports one-click failure log copy and pinging the failed object in the Hierarchy.
+- **📱 Remote Notifications:** Supports Discord, Feishu (Lark), or Slack webhook URLs to send a summary report (success/fail counts + total elapsed time) to your phone when the batch completes.
+- **🌐 Multi-Language UI:** Built-in **English**, **简体中文**, **日本語**, and **한국어** UI with saved preferences.
+- **⏱️ Per-Avatar Live Timers:** Shows each avatar's live upload duration in the queue and locks in the final time on completion.
+- **🧹 Memory & Performance Optimization:** Forced GC sweeps, shader variant cache cleanup, and main-thread yielding between uploads to prevent slowdowns across large queues (60+ avatars).
+- **⏳ Configurable Cooldown:** Customizable countdown buffer between uploads with a visual progress bar, safe cancel, and a **Start Now** skip button.
+- **📦 Flexible Queue Management:** Drag-and-drop from the Hierarchy or Project (including inactive/hidden objects), or click **Scan Scene** to grab every `VRCAvatarDescriptor` automatically.
+- **♻️ Automatic Retry:** Automatically resets the timer and retries up to 3 times on transient network failures (while safely aborting if skipped manually).
+- **🔔 Completion Sound:** Optional audio chime when the queue finishes.
+
+## 🛠 Requirements
+
+- **Unity:** `2022.3 LTS` or newer (recommended: VCC default Unity version)
+- **VRChat Avatars SDK:** `3.7.0+` (`com.vrchat.avatars`, compatible with the UI Toolkit Control Panel)
+- Supports VRChat **Avatar** batch uploading.
+
+## 📥 Installation
+
+### Option 1: Unity Package Manager via Git URL (Recommended)
 1. Open **Window → Package Manager** in Unity.
 2. Click **`+` → Add package from git URL...**
-3. Enter the repository URL: `https://github.com/ethanp4/vrc-batch-uploader.git`.
+3. Enter:
+   ```
+   https://github.com/ethanp4/vrc-batch-uploader.git
+   ```
+4. Wait for Unity to import and compile.
 
-### Option 2: Local Package (Testing / Development)
-1. Open **Window → Package Manager** in Unity.
-2. Click **`+` → Add package from disk...**
-3. Select `package.json` from this repository.
+### Option 2: Local Package (Development / Testing)
+1. Clone or download this repository.
+2. Open **Window → Package Manager → `+` → Add package from disk...**
+3. Select `package.json` from the repository root.
 
-> **Note:** If you previously had a copy inside `Assets/Editor/VRCBatchUploader/`, remove it before installing the package to avoid duplicate class definitions.
+### Option 3: Manual Source Copy
+1. Copy the `Editor/` folder contents into `Assets/Editor/VRCBatchUploader/` in your Unity project.
+   *(Must be inside an `Editor` folder.)*
 
-## Usage
+> **Note:** If you previously installed an older copy in `Assets/Editor/VRCBatchUploader/`, remove that folder before adding the UPM package to avoid duplicate class definitions.
 
-Open **Tools → VRC Batch Uploader** (`Ctrl + Shift + U`):
-- Click **Scan Scene** (or drag avatars into the drop zone).
-- Use **Only Changed** to skip avatars/platforms whose fingerprint hasn't changed since the last upload.
-- Click **Start Upload** to run the queue, or use **`▶`** / individual **`Win`** / **`Quest`** pills to upload one avatar or platform on demand.
-- Click **`↗`** on any row to select that avatar directly in the VRChat SDK Builder.
+Once compiled, **Tools → VRC Batch Uploader** will appear in Unity's top menu bar.
 
-## License & Attribution
+## 📖 Usage
 
-MIT License — see [LICENSE](LICENSE).  
-Originally created by [steinlogic (逻辑XR)](https://github.com/steinlogic/vrc-batch-uploader); extended with per-platform tracking, live VRChat status, search/filtering, SDK quick-open, and fast dependency-hash change detection.
+1. **Open the panel:** Click **Tools → VRC Batch Uploader** (or press `Ctrl + Shift + U`).
+2. **Add avatars:** Drag avatars from the Hierarchy or Project into the drop zone, or click **Scan Scene**.
+3. **Filter & reorder:** Use the **Search bar** and filter chips (`All`, `Changed`, `Multi`, `Failed`), reorder rows with `▲` / `▼`, sort by Hierarchy, or bump an avatar to the top with `↑`.
+4. **Configure settings:** Open **Settings** to toggle **Only Changed**, choose language, adjust cooldown countdown, configure a Discord/Slack/Feishu webhook, or toggle auto-hide and completion sound.
+5. **Upload:**
+   - Click **▶ Start Upload** to run the full queue (with automatic Windows → Android platform switching when Quest overrides are linked).
+   - Or click a single row's **`▶`** button, or click an individual **`Win`** / **`Quest`** status pill to upload just that avatar/platform.
+   - Click **`↗`** on any row to select that avatar directly in the VRChat SDK Builder.
+
+## ⚠️ Copyright & Terms Warning (Important)
+
+This plugin includes automatic acceptance of the VRChat SDK copyright confirmation dialog to support unattended uploading. By using this plugin, you acknowledge and agree that:
+
+1. You own full rights to all avatars and assets you upload, or have obtained proper authorization from their original creators.
+2. Your uploads fully comply with the [VRChat Terms of Service](https://hello.vrchat.com/legal) and Community Guidelines.
+3. **Use at your own responsibility:** This plugin is solely an automation and queue-management utility. Neither the original author (`逻辑XR` / `steinlogic`) nor the fork maintainer is responsible for any account action, ban, or legal dispute resulting from unauthorized or policy-violating uploads.
+
+If you do not have the legal right to upload a model, do not use this plugin to upload it.
+
+## 📄 License & Attribution
+
+- **Original Author:** [逻辑XR (steinlogic)](https://github.com/steinlogic/vrc-batch-uploader)
+- **Fork Maintainer:** [ethanp4](https://github.com/ethanp4/vrc-batch-uploader)
+- **License:** [MIT License](LICENSE) — free and open source. Issues and Pull Requests are welcome!
