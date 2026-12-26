@@ -37,9 +37,11 @@ namespace VRCBatchUploader
     {
         // Identity
         public string guid;                    // Unique item ID (internal)
-        public string avatarObjectPath;        // Scene hierarchy path to the avatar GameObject
-        public string avatarId;                // VRChat Blueprint ID (avtr_xxxx)
-        public string displayName;             // Avatar name pulled from PipelineManager
+        public bool   isWorld;                 // True for VRChat World scenes; false for Avatars
+        public string sceneAssetPath;          // Asset path to .unity scene (Worlds only, e.g. "Assets/Obelisk.unity")
+        public string avatarObjectPath;        // Scene hierarchy path (Avatars) or scene asset path (Worlds)
+        public string avatarId;                // VRChat Blueprint ID (avtr_xxxx or wrld_xxxx)
+        public string displayName;             // Avatar or World name
         public string thumbnailPath;           // Absolute path to thumbnail PNG
 
         // State
@@ -133,9 +135,12 @@ namespace VRCBatchUploader
             return path;
         }
 
-        /// <summary>Try to re-resolve the GameObject from scene path after domain reload.</summary>
+        /// <summary>Try to re-resolve the GameObject from scene path after domain reload (or verify scene asset exists for Worlds).</summary>
         public bool TryResolveGameObject()
         {
+            if (isWorld)
+                return !string.IsNullOrEmpty(sceneAssetPath) && File.Exists(FileUtil.GetPhysicalPath(sceneAssetPath));
+
             if (avatarGameObject != null) return true;
             if (string.IsNullOrEmpty(avatarObjectPath)) return false;
 
@@ -214,20 +219,11 @@ namespace VRCBatchUploader
         public void EnsurePlatformList(BuildTarget singlePlatform)
         {
             SyncUploadedPlatformsFromLegacy();
-            var discovered = new List<BuildTarget> { singlePlatform };
-#if VRC_SDK_VRCSDK3
-            if (TryResolveGameObject())
-            {
-                var overrides = VRC.SDK3A.Editor.PerPlatformOverrides.GetPlatformOverrides(avatarGameObject);
-                if (overrides != null && overrides.Exists(o => o.avatar != null))
-                {
-                    discovered = new List<BuildTarget> { BuildTarget.StandaloneWindows64 };
-                    foreach (var platformOverride in overrides)
-                        if (platformOverride.avatar != null && !discovered.Contains(platformOverride.platform))
-                            discovered.Add(platformOverride.platform);
-                }
-            }
-#endif
+            List<BuildTarget> discovered = VRCContentBackend.Current != null
+                ? VRCContentBackend.Current.DiscoverPlatforms(this, singlePlatform)
+                : new List<BuildTarget> { singlePlatform };
+            if (discovered == null || discovered.Count == 0)
+                discovered = new List<BuildTarget> { singlePlatform };
             platforms = discovered;
             uploadedPlatforms.RemoveAll(p => !platforms.Contains(p));
             failedPlatforms.RemoveAll(p => !platforms.Contains(p));
@@ -268,25 +264,13 @@ namespace VRCBatchUploader
         public bool IsFirstUpload => string.IsNullOrEmpty(avatarId);
 
 #if VRC_SDK_VRCSDK3
-        /// <summary>Takes over a Blueprint ID the avatar got outside this tool. Returns true if there was one.</summary>
+        /// <summary>Takes over a Blueprint ID the item got outside this tool. Returns true if there was one.</summary>
         public bool PickUpBlueprintId()
-        {
-            if (!IsFirstUpload || !TryResolveGameObject()) return false;
-            var pipeline = avatarGameObject.GetComponent<VRC.Core.PipelineManager>();
-            if (pipeline == null || string.IsNullOrEmpty(pipeline.blueprintId)) return false;
-            avatarId = pipeline.blueprintId;
-            return true;
-        }
+            => VRCContentBackend.Current != null && VRCContentBackend.Current.PickUpBlueprintId(this);
 
-        /// <summary>Takes a new close-up picture of the avatar and shows it in the queue.</summary>
+        /// <summary>Takes a new thumbnail picture and shows it in the queue.</summary>
         public void CaptureThumbnail()
-        {
-            if (!TryResolveGameObject()) return;
-            thumbnailPath = VRCAvatarThumbnail.Capture(avatarGameObject, guid);
-            if (thumbnailPreview != null) Object.DestroyImmediate(thumbnailPreview);
-            thumbnailPreview = null;
-            LoadThumbnailPreview();
-        }
+            => VRCContentBackend.Current?.CaptureThumbnail(this);
 #endif
 
         /// <summary>Load thumbnail preview texture for display in the UI.</summary>
@@ -314,7 +298,7 @@ namespace VRCBatchUploader
         /// <summary>Checks whether the resolved GameObject (or its children) has any null/missing MonoBehaviour components.</summary>
         public bool HasMissingScripts()
         {
-            if (avatarGameObject == null) return false;
+            if (isWorld || avatarGameObject == null) return false;
             foreach (var comp in avatarGameObject.GetComponentsInChildren<Component>(true))
             {
                 if (comp == null) return true;   // null entry = Missing Script
@@ -544,6 +528,9 @@ namespace VRCBatchUploader
         {
             items.Sort((a, b) =>
             {
+                if (a.isWorld && b.isWorld)
+                    return StringComparer.OrdinalIgnoreCase.Compare(a.displayName ?? a.sceneAssetPath, b.displayName ?? b.sceneAssetPath);
+
                 // Resolve GameObjects
                 a.TryResolveGameObject();
                 b.TryResolveGameObject();
@@ -620,17 +607,12 @@ namespace VRCBatchUploader
         /// </summary>
         public static void DetachSingleItem(UploadQueueItem item)
         {
-            item.avatarId = string.Empty;
-
-#if VRC_SDK_VRCSDK3
-            if (item.avatarGameObject != null)
+            if (VRCContentBackend.Current != null)
             {
-                var pipeline = item.avatarGameObject.GetComponent<VRC.Core.PipelineManager>();
-                if (pipeline != null) pipeline.blueprintId = string.Empty;
+                VRCContentBackend.Current.DetachBlueprintId(item);
+                return;
             }
-#endif
-
-            // Clear online data so the UI doesn't show stale info
+            item.avatarId = string.Empty;
             item.isOnlineDataFetched = false;
             item.onlineDisplayName   = null;
         }
@@ -640,7 +622,8 @@ namespace VRCBatchUploader
 
     public static class QueuePersistence
     {
-        private const string PrefsKey = "VRCBatchUploader_Queue_v2";
+        private const string PrefsKey      = "VRCBatchUploader_Queue_v2";
+        private const string WorldFilePath = "UserSettings/VRCBatchUploaderQueue.json";
 
         [Serializable]
         private class QueueWrapper { public List<UploadQueueItem> items = new List<UploadQueueItem>(); }
@@ -650,18 +633,39 @@ namespace VRCBatchUploader
             try
             {
                 var wrapper = new QueueWrapper { items = queue.items };
-                EditorPrefs.SetString(PrefsKey, JsonUtility.ToJson(wrapper));
+                string json = JsonUtility.ToJson(wrapper, VRCContentBackend.IsWorlds);
+                if (VRCContentBackend.IsWorlds)
+                {
+                    var dir = Path.GetDirectoryName(WorldFilePath);
+                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                    File.WriteAllText(WorldFilePath, json);
+                }
+                else
+                {
+                    EditorPrefs.SetString(PrefsKey, json);
+                }
             }
-            catch (Exception ex) { Debug.LogWarning($"[VRCBatchUploader] 无法保存队列: {ex.Message}"); }
+            catch (Exception ex) { Debug.LogWarning($"[VRCBatchUploader] Failed to save queue: {ex.Message}"); }
         }
 
         public static UploadQueue Load()
         {
             var q = new UploadQueue();
-            if (!EditorPrefs.HasKey(PrefsKey)) return q;
+            string json = null;
+            if (VRCContentBackend.IsWorlds)
+            {
+                if (File.Exists(WorldFilePath))
+                    json = File.ReadAllText(WorldFilePath);
+            }
+            else if (EditorPrefs.HasKey(PrefsKey))
+            {
+                json = EditorPrefs.GetString(PrefsKey);
+            }
+            if (string.IsNullOrEmpty(json)) return q;
+
             try
             {
-                var wrapper = JsonUtility.FromJson<QueueWrapper>(EditorPrefs.GetString(PrefsKey));
+                var wrapper = JsonUtility.FromJson<QueueWrapper>(json);
                 if (wrapper?.items != null) q.items = wrapper.items;
 
                 // Reset any "in-progress" states from last session (they failed on close)
@@ -673,11 +677,21 @@ namespace VRCBatchUploader
                     item.LoadThumbnailPreview();
                 }
             }
-            catch (Exception ex) { Debug.LogWarning($"[VRCBatchUploader] 无法加载队列: {ex.Message}"); }
+            catch (Exception ex) { Debug.LogWarning($"[VRCBatchUploader] Failed to load queue: {ex.Message}"); }
             return q;
         }
 
-        public static void Clear() => EditorPrefs.DeleteKey(PrefsKey);
+        public static void Clear()
+        {
+            if (VRCContentBackend.IsWorlds)
+            {
+                if (File.Exists(WorldFilePath)) File.Delete(WorldFilePath);
+            }
+            else
+            {
+                EditorPrefs.DeleteKey(PrefsKey);
+            }
+        }
     }
 
     // ─── Upload Log ───────────────────────────────────────────────────────────

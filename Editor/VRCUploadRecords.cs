@@ -164,20 +164,20 @@ namespace VRCBatchUploader
 
         public static string Compute(UploadQueueItem item) => Compute(item, out _);
 
-        /// <summary>Computes the fingerprint for one specific platform (PC main avatar or that platform's override).</summary>
+        /// <summary>Computes the fingerprint for one specific platform (PC main avatar, platform override, or World scene).</summary>
         public static string ComputeForPlatform(UploadQueueItem item, BuildTarget platform, out bool hasUnsavedFiles)
         {
             hasUnsavedFiles = false;
-            GameObject target = item.avatarGameObject;
-#if VRC_SDK_VRCSDK3
-            var overrides = VRC.SDK3A.Editor.PerPlatformOverrides.GetPlatformOverrides(item.avatarGameObject);
-            if (overrides != null)
+            if (item != null && item.isWorld)
             {
-                var matched = overrides.FirstOrDefault(o => o.avatar != null && o.platform == platform);
-                if (matched.avatar != null)
-                    target = matched.avatar.gameObject;
+                return VRCContentBackend.Current != null
+                    ? VRCContentBackend.Current.ComputeWorldFingerprint(item, platform, out hasUnsavedFiles)
+                    : string.Empty;
             }
-#endif
+
+            GameObject target = VRCContentBackend.Current != null
+                ? VRCContentBackend.Current.GetPlatformTargetObject(item, platform)
+                : item?.avatarGameObject;
             if (target != null && TryComputeFastKey(target, platform, out string cacheId, out string fastKey))
             {
                 if (_fastCache == null) LoadFastCache();
@@ -318,20 +318,17 @@ namespace VRCBatchUploader
             h.Append("COMBINED");
             foreach (var p in item.platforms) h.Append(p.ToString());
             h.Append(mainKey);
-#if VRC_SDK_VRCSDK3
-            var overrides = VRC.SDK3A.Editor.PerPlatformOverrides.GetPlatformOverrides(item.avatarGameObject);
-            if (overrides != null)
+            if (VRCContentBackend.Current != null)
             {
-                foreach (var platformOverride in overrides)
+                foreach (var (plat, ovTarget) in VRCContentBackend.Current.GetAllPlatformOverrides(item))
                 {
-                    if (platformOverride.avatar == null) continue;
-                    if (!TryComputeFastKey(platformOverride.avatar.gameObject, platformOverride.platform, out _, out string ovKey))
+                    if (ovTarget == null) continue;
+                    if (!TryComputeFastKey(ovTarget, plat, out _, out string ovKey))
                         return false;
-                    h.Append(platformOverride.platform.ToString());
+                    h.Append(plat.ToString());
                     h.Append(ovKey);
                 }
             }
-#endif
             cacheId = $"COMBINED|{UploadQueueItem.GetHierarchyPath(item.avatarGameObject)}|{string.Join(",", item.platforms)}";
             fastKey = h.ToString();
             return true;
@@ -353,6 +350,18 @@ namespace VRCBatchUploader
         public static string Compute(UploadQueueItem item, out bool hasUnsavedFiles)
         {
             hasUnsavedFiles = false;
+            if (item != null && item.isWorld)
+            {
+                var h = new Hash128();
+                foreach (var p in item.platforms)
+                {
+                    h.Append(p.ToString());
+                    h.Append(ComputeForPlatform(item, p, out bool pDirty));
+                    if (pDirty) hasUnsavedFiles = true;
+                }
+                return h.ToString();
+            }
+
             if (TryComputeCombinedFastKey(item, out string cacheId, out string fastKey))
             {
                 if (_fastCache == null) LoadFastCache();
@@ -377,15 +386,15 @@ namespace VRCBatchUploader
             var assets = new HashSet<string>();
             foreach (var platform in item.platforms) hash.Append(platform.ToString());
             AddAvatar(item.avatarGameObject, ref hash, assets);
-#if VRC_SDK_VRCSDK3
-            var overrides = VRC.SDK3A.Editor.PerPlatformOverrides.GetPlatformOverrides(item.avatarGameObject);
-            if (overrides != null)
-                foreach (var platformOverride in overrides.Where(o => o.avatar != null))
+            if (VRCContentBackend.Current != null)
+            {
+                foreach (var (plat, ovTarget) in VRCContentBackend.Current.GetAllPlatformOverrides(item))
                 {
-                    hash.Append(platformOverride.platform.ToString());
-                    AddAvatar(platformOverride.avatar.gameObject, ref hash, assets);
+                    if (ovTarget == null) continue;
+                    hash.Append(plat.ToString());
+                    AddAvatar(ovTarget, ref hash, assets);
                 }
-#endif
+            }
             AppendAssetHashes(assets, ref hash, ref hasUnsavedFiles);
             return hash.ToString();
         }
@@ -519,6 +528,8 @@ namespace VRCBatchUploader
                 _hasNewFastCache = false;
             }
         }
+
+        public static string HashFilePublic(string assetPath) => HashFile(assetPath);
 
         private static string HashFile(string assetPath)
         {

@@ -12,8 +12,6 @@ using UnityEditor;
 
 #if VRC_SDK_VRCSDK3
 using VRC.SDKBase.Editor;
-using VRC.SDK3.Avatars.Components;
-using VRC.SDK3A.Editor;
 #endif
 
 namespace VRCBatchUploader
@@ -217,7 +215,7 @@ namespace VRCBatchUploader
         {
             if (item == null || Queue.IsRunning || SwitchingTo != null) return;
 
-            if (!item.TryResolveGameObject() || item.avatarGameObject == null)
+            if (!item.TryResolveGameObject() || (!item.isWorld && item.avatarGameObject == null))
             {
                 item.status    = UploadItemStatus.Failed;
                 item.lastError = L10n.ErrNoAvatarInController;
@@ -669,8 +667,8 @@ namespace VRCBatchUploader
 
             try
             {
-                // ── Resolve runtime GameObject ──────────────────────────────
-                if (!item.TryResolveGameObject() || item.avatarGameObject == null)
+                // ── Resolve runtime GameObject (Avatars) or scene file (Worlds) ──
+                if (!item.TryResolveGameObject() || (!item.isWorld && item.avatarGameObject == null))
                     throw new Exception(L10n.ErrNoAvatarInController);
 
                 string platformFingerprint = AvatarFingerprint.ComputeForPlatform(item, targetPlatform, out _);
@@ -691,6 +689,10 @@ namespace VRCBatchUploader
                     item.uploadedPlatforms.Add(targetPlatform);
                 item.failedPlatforms?.Remove(targetPlatform);
                 item.platformsUploaded = item.uploadedPlatforms.Count;
+
+                // Recompute world fingerprint after build in case VRCSDK updated scene NetworkIDs during build
+                if (item.isWorld)
+                    platformFingerprint = AvatarFingerprint.ComputeForPlatform(item, targetPlatform, out _);
 
                 UploadRecords.SavePlatform(item, targetPlatform, platformFingerprint);
                 if (item.platformWillUpload != null)
@@ -930,10 +932,6 @@ namespace VRCBatchUploader
             var pipeline = go.GetComponent<VRC.Core.PipelineManager>();
             if (pipeline != null) blueprintId = pipeline.blueprintId ?? string.Empty;
 
-            var descriptor = go.GetComponent<VRCAvatarDescriptor>();
-            if (descriptor != null && !string.IsNullOrEmpty(descriptor.Name))
-                name = descriptor.Name;
-
             if (pipeline != null && !string.IsNullOrEmpty(pipeline.blueprintId))
             {
                 var cachePath = System.IO.Path.Combine(
@@ -988,62 +986,40 @@ namespace VRCBatchUploader
 
             try
             {
-                var avatarData = await VRC.SDKBase.Editor.Api.VRCApi.GetAvatar(item.avatarId, forceRefresh: force);
-                if (!string.IsNullOrEmpty(avatarData.Name))
+                var info = VRCContentBackend.Current != null
+                    ? await VRCContentBackend.Current.FetchOnlineInfoAsync(item.avatarId, force)
+                    : null;
+                if (info.HasValue)
                 {
-                    item.onlineDisplayName = avatarData.Name;
-                    item.displayName       = avatarData.Name;
-                }
-
-                // Extract actual live platforms from VRChat's UnityPackages list
-                var livePlatforms = new List<string>();
-                if (avatarData.UnityPackages != null)
-                {
-                    foreach (var pkg in avatarData.UnityPackages)
+                    if (!string.IsNullOrEmpty(info.Value.DisplayName))
                     {
-                        string p = pkg.Platform?.ToLowerInvariant() ?? "";
-                        string label = p == "standalonewindows" ? "Win"
-                                     : p == "android"           ? "Quest"
-                                     : p == "ios"               ? "iOS"
-                                     : string.IsNullOrEmpty(p)  ? null : p;
-                        if (label != null && !livePlatforms.Contains(label))
-                            livePlatforms.Add(label);
+                        item.onlineDisplayName = info.Value.DisplayName;
+                        item.displayName       = info.Value.DisplayName;
                     }
-                }
-                item.onlinePlatforms = livePlatforms;
+                    item.onlinePlatforms = info.Value.LivePlatforms ?? new List<string>();
 
-                // Try to download the thumbnail for queue preview
-                string thumbUrl = null;
-                var thumbProp = avatarData.GetType().GetProperty("ThumbnailImageUrl");
-                if (thumbProp != null)
-                    thumbUrl = thumbProp.GetValue(avatarData) as string;
-                if (string.IsNullOrEmpty(thumbUrl))
-                {
-                    var imgProp = avatarData.GetType().GetProperty("ImageUrl");
-                    if (imgProp != null)
-                        thumbUrl = imgProp.GetValue(avatarData) as string;
-                }
-
-                if (!string.IsNullOrEmpty(thumbUrl) && item.thumbnailPreview == null)
-                {
-                    try
+                    string thumbUrl = info.Value.ThumbnailUrl;
+                    if (!string.IsNullOrEmpty(thumbUrl) && item.thumbnailPreview == null)
                     {
-                        using (var www = UnityEngine.Networking.UnityWebRequestTexture.GetTexture(thumbUrl))
+                        try
                         {
-                            var op = www.SendWebRequest();
-                            while (!op.isDone) await Task.Delay(50);
-                            if (www.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+                            using (var www = UnityEngine.Networking.UnityWebRequestTexture.GetTexture(thumbUrl))
                             {
-                                item.thumbnailPreview = UnityEngine.Networking.DownloadHandlerTexture.GetContent(www);
+                                var op = www.SendWebRequest();
+                                while (!op.isDone) await Task.Delay(50);
+                                if (www.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+                                {
+                                    item.thumbnailPreview = UnityEngine.Networking.DownloadHandlerTexture.GetContent(www);
+                                }
                             }
                         }
+                        catch { /* Thumbnail download failure is non-critical */ }
                     }
-                    catch { /* Thumbnail download failure is non-critical */ }
-                }
 
-                item.isOnlineDataFetched = true;
-                QueuePersistence.Save(Instance.Queue);
-                Debug.Log(L10n.LogOnlineDataFetched(item.avatarId, item.displayName));
+                    item.isOnlineDataFetched = true;
+                    QueuePersistence.Save(Instance.Queue);
+                    Debug.Log(L10n.LogOnlineDataFetched(item.avatarId, item.displayName));
+                }
             }
             catch
             {

@@ -7,11 +7,13 @@
   <img src="https://github.com/user-attachments/assets/b48bcbd5-00d7-404f-a540-4be5faa6f543" width="800" alt="VRC Batch Uploader UI Preview">
 </p>
 
-**VRChat Batch Uploader** is a free Unity Editor plugin (UPM / VCC compatible) built for VRChat creators. It lets you add multiple avatars to a queue for fully automated, unattended (AFK) batch uploading across both **PC (Windows)** and **Quest (Android)**.
+**VRChat Batch Uploader** is a free Unity Editor plugin (UPM / VCC compatible) built for VRChat creators. It lets you add multiple **avatars** or **world scenes** to a queue for fully automated, unattended (AFK) batch uploading across both **PC (Windows)** and **Quest (Android)**.
 
 ## ✨ Changes from Upstream
 
-Forked from [steinlogic/vrc-batch-uploader](https://github.com/steinlogic/vrc-batch-uploader) and packaged as a native Unity Package Manager (UPM) package with major multiplatform, UI, and performance upgrades:
+Forked from [steinlogic/vrc-batch-uploader](https://github.com/steinlogic/vrc-batch-uploader) and packaged as a native Unity Package Manager (UPM) package with major multiplatform, world-publishing, UI, and performance upgrades:
+
+- **🌍 VRChat Worlds Support (v1.8.0):** Automatically adapts to whichever SDK (`com.vrchat.avatars` or `com.vrchat.worlds`) is installed via assembly `defineConstraints`. In World projects, `Scan Worlds` discovers `.unity` scenes under `Assets/` containing a `VRCSceneDescriptor` (direct or prefab), supports drag-and-drop scenes, builds PC + Quest with automatic Android/ASTC platform switching, fetches live `VRCApi.GetWorld` status, and stores queues per-project in `UserSettings/VRCBatchUploaderQueue.json`.
 
 - **📱 Full Per-Platform PC & Quest Tracking:** Automatically detects VRChat SDK `PerPlatformOverrides` (Android overrides), batches all Windows builds first, switches to Android/ASTC for Quest builds, and switches back to Windows when finished. Tracks per-platform fingerprints and upload timestamps in `UserSettings/VRCBatchUploads.json`.
 - **🏷️ Clickable Per-Platform Status Pills:** Every row displays color-coded platform pills (`Win ✓ / ↑ / ⟳ / ✗`, `Quest ✓ / ↑ / ⟳ / ✗`). Click any pill to build & upload just that single platform on demand without touching the rest of the queue.
@@ -39,8 +41,8 @@ Forked from [steinlogic/vrc-batch-uploader](https://github.com/steinlogic/vrc-ba
 ## 🛠 Requirements
 
 - **Unity:** `2022.3 LTS` or newer (recommended: VCC default Unity version)
-- **VRChat Avatars SDK:** `3.7.0+` (`com.vrchat.avatars`, compatible with the UI Toolkit Control Panel)
-- Supports VRChat **Avatar** batch uploading.
+- **VRChat SDK:** `3.7.0+` (`com.vrchat.avatars` or `com.vrchat.worlds`, compatible with the UI Toolkit Control Panel)
+- Supports both VRChat **Avatar** and **World** batch uploading.
 
 ## 📥 Installation
 

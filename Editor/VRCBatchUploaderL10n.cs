@@ -1456,5 +1456,55 @@ namespace VRCBatchUploader
             AppLanguage.Korean   => $"\"{name}\"을(를) 새 아바타로 만들어 업로드하시겠습니까?",
             _                    => $"确定要为“{name}”创建并上传新模型吗？"
         };
+
+        // ── Worlds support (v1.8.0) ───────────────────────────────────────────
+        public static string BtnScanWorlds => _lang switch {
+            AppLanguage.Japanese => "ワールド検索",
+            AppLanguage.English  => "Scan Worlds",
+            AppLanguage.Korean   => "월드 스캔",
+            _                    => "扫描世界"
+        };
+
+        public static string DropZoneWorldsIdle => _lang switch {
+            AppLanguage.Japanese => "Project からワールドシーン (.unity) をドラッグ＆ドロップ、または「ワールド検索」をクリック",
+            AppLanguage.English  => "Drop World Scene (.unity) assets here, or click \"Scan Worlds\"",
+            AppLanguage.Korean   => "Project에서 월드 씬(.unity)을 드래그하거나 \"월드 스캔\"을 클릭하세요",
+            _                    => "拖入世界场景 (.unity) 资源到此处，或点击“扫描世界”"
+        };
+
+        public static string DropZoneWorldsReady => _lang switch {
+            AppLanguage.Japanese => "ドロップしてワールドをキューに追加",
+            AppLanguage.English  => "Release to add World(s) to queue",
+            AppLanguage.Korean   => "놓아서 월드를 대기열에 추가",
+            _                    => "松开以将世界添加到上传队列"
+        };
+
+        public static string SettingsWorldPlatformsTitle => _lang switch {
+            AppLanguage.Japanese => "ワールドのアップロード対象プラットフォーム",
+            AppLanguage.English  => "World Target Platforms",
+            AppLanguage.Korean   => "월드 업로드 대상 플랫폼",
+            _                    => "世界目标平台"
+        };
+
+        public static string SettingsWorldPC => _lang switch {
+            AppLanguage.Japanese => "Windows (PC)",
+            AppLanguage.English  => "Windows (PC)",
+            AppLanguage.Korean   => "Windows (PC)",
+            _                    => "Windows (PC)"
+        };
+
+        public static string SettingsWorldQuest => _lang switch {
+            AppLanguage.Japanese => "Android (Quest)",
+            AppLanguage.English  => "Android (Quest)",
+            AppLanguage.Korean   => "Android (Quest)",
+            _                    => "Android (Quest)"
+        };
+
+        public static string LogScanWorldsDone(int n) => _lang switch {
+            AppLanguage.Japanese => $"[VRCBatchUploader] ワールド検索完了: {n} 件のシーンを追加しました",
+            AppLanguage.English  => $"[VRCBatchUploader] World scan complete: added {n} world scene(s)",
+            AppLanguage.Korean   => $"[VRCBatchUploader] 월드 스캔 완료: {n}개 씬 추가됨",
+            _                    => $"[VRCBatchUploader] 世界扫描完成：新增 {n} 个世界场景"
+        };
     }
 }

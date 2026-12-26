@@ -146,16 +146,7 @@ namespace VRCBatchUploader
             bool anyMarked = false;
             foreach (var item in _ctrl.Queue.items)
             {
-                if (!item.TryResolveGameObject() || item.avatarGameObject == null) continue;
-                bool hit = touchedRoots.Contains(item.avatarGameObject.transform.root);
-#if VRC_SDK_VRCSDK3
-                if (!hit)
-                {
-                    var ov = VRC.SDK3A.Editor.PerPlatformOverrides.GetPlatformOverrides(item.avatarGameObject);
-                    if (ov != null && ov.Exists(o => o.avatar != null && touchedRoots.Contains(o.avatar.transform.root)))
-                        hit = true;
-                }
-#endif
+                bool hit = VRCContentBackend.Current != null && VRCContentBackend.Current.IsAffectedByRootTransform(item, touchedRoots);
                 if (hit)
                 {
                     item.needsCheck = true;
@@ -416,7 +407,8 @@ namespace VRCBatchUploader
             // ── Secondary toolbar ───────────────────────────────────────────
             GUILayout.BeginHorizontal(EditorStyles.toolbar);
 
-            if (GUILayout.Button(L10n.BtnScanScene, EditorStyles.toolbarButton, GUILayout.Width(80)))
+            string scanLabel = VRCContentBackend.IsWorlds ? L10n.BtnScanWorlds : L10n.BtnScanScene;
+            if (GUILayout.Button(scanLabel, EditorStyles.toolbarButton, GUILayout.Width(86)))
                 ScanAndAddAllFromScene();
 
             GUILayout.Space(4);
@@ -718,7 +710,9 @@ namespace VRCBatchUploader
 
             Color bg     = valid ? new Color(0.18f, 0.32f, 0.18f) : new Color(0.15f, 0.15f, 0.15f);
             Color border = valid ? ColGreen : new Color(0.28f, 0.28f, 0.28f);
-            string label = valid ? L10n.DropZoneReady : L10n.DropZoneIdle;
+            string label = VRCContentBackend.IsWorlds
+                ? (valid ? L10n.DropZoneWorldsReady : L10n.DropZoneWorldsIdle)
+                : (valid ? L10n.DropZoneReady : L10n.DropZoneIdle);
 
             Rect zone = GUILayoutUtility.GetRect(0, 40, GUILayout.ExpandWidth(true));
             zone = new Rect(zone.x + 4, zone.y + 2, zone.width - 8, zone.height - 4);
@@ -752,99 +746,31 @@ namespace VRCBatchUploader
 
         private bool HasValidDrag()
         {
+            if (VRCContentBackend.Current == null) return false;
             foreach (var o in DragAndDrop.objectReferences)
-                if (o is GameObject go && HasDescriptor(go)) return true;
+                if (VRCContentBackend.Current.CanAcceptDragObject(o)) return true;
             return false;
         }
 
         private int TryAdd(UnityEngine.Object obj)
         {
-            if (!(obj is GameObject go)) return 0;
-            if (!HasDescriptor(go))
-            {
-                Debug.LogWarning(L10n.LogSkipNoDescriptor(go.name));
-                return 0;
-            }
-            string mainAvatar = MainAvatarOf(go);
-            if (mainAvatar != null)
-            {
-                Debug.Log(L10n.LogSkipPlatformVersion(go.name, mainAvatar));
-                return 0;
-            }
-            string path = UploadQueueItem.GetHierarchyPath(go);
-            if (_ctrl.Queue.items.Any(i => i.avatarObjectPath == path))
-            {
-                Debug.Log(L10n.LogSkipAlreadyInQueue(go.name));
-                return 0;
-            }
-            var (bid, name, thumb) = VRCBatchUploadController.ReadAvatarInfo(go);
-            var item = new UploadQueueItem(go, bid, name, thumb);
-            item.LoadThumbnailPreview();
-#if VRC_SDK_VRCSDK3
-            if (item.IsFirstUpload) item.CaptureThumbnail();
-#endif
-            item.SetUpPlatforms(EditorUserBuildSettings.activeBuildTarget);
-            _ctrl.Queue.Add(item);
-
-            // v1.6.0: Fetch real online data if the avatar has a Blueprint ID
-#if VRC_SDK_VRCSDK3
-            if (!string.IsNullOrEmpty(bid))
-                VRCBatchUploadController.FetchOnlineDataAsync(item);
-#endif
-
-            return 1;
+            if (VRCContentBackend.Current == null) return 0;
+            return VRCContentBackend.Current.TryCreateItemFromObject(obj, _ctrl.Queue) != null ? 1 : 0;
         }
 
-        /// <summary>Scan scene for all Avatars, including inactive objects.</summary>
+        /// <summary>Scans active scene for Avatars, or Assets/ for World scenes with VRCSceneDescriptor.</summary>
         private void ScanAndAddAllFromScene()
         {
-#if VRC_SDK_VRCSDK3
-            var all = Resources.FindObjectsOfTypeAll<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>();
-            RemovePlatformVersions();
-            int n = 0;
-            foreach (var d in all)
-            {
-                if (EditorUtility.IsPersistent(d.gameObject)) continue;
-                n += TryAdd(d.gameObject);
-            }
-            if (n > 0) QueuePersistence.Save(_ctrl.Queue);
-            Debug.Log(L10n.LogScanDone(n));
-#endif
+            if (VRCContentBackend.Current == null) return;
+            var added = VRCContentBackend.Current.ScanItems(_ctrl.Queue);
+            if (added.Count > 0) QueuePersistence.Save(_ctrl.Queue);
+            Debug.Log(VRCContentBackend.IsWorlds ? L10n.LogScanWorldsDone(added.Count) : L10n.LogScanDone(added.Count));
         }
 
-        /// <summary>
-        /// The avatar that has this one set as its version for another platform, or null. Such a version is uploaded
-        /// together with that avatar. On its own it would replace the Windows version.
-        /// </summary>
-        private static string MainAvatarOf(GameObject go)
-        {
-#if VRC_SDK_VRCSDK3
-            foreach (var descriptor in Resources.FindObjectsOfTypeAll<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>())
-            {
-                if (descriptor.gameObject == go || EditorUtility.IsPersistent(descriptor.gameObject)) continue;
-                var overrides = VRC.SDK3A.Editor.PerPlatformOverrides.GetPlatformOverrides(descriptor.gameObject);
-                if (overrides != null && overrides.Exists(o => o.avatar != null && o.avatar.gameObject == go))
-                    return descriptor.name;
-            }
-#endif
-            return null;
-        }
-
-        /// <summary>Takes out waiting avatars that became another avatar's platform version after they were added.</summary>
+        /// <summary>Takes out waiting items that became another item's platform override after they were added.</summary>
         private void RemovePlatformVersions()
         {
-            _ctrl.Queue.items.RemoveAll(i => i.status == UploadItemStatus.Pending
-                && i.TryResolveGameObject() && MainAvatarOf(i.avatarGameObject) != null);
-            QueuePersistence.Save(_ctrl.Queue);
-        }
-
-        private static bool HasDescriptor(GameObject go)
-        {
-#if VRC_SDK_VRCSDK3
-            return go.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>() != null;
-#else
-            return true;
-#endif
+            VRCContentBackend.Current?.CleanupRedundantItems(_ctrl.Queue);
         }
 
         // ── Queue row ─────────────────────────────────────────────────────────
@@ -880,9 +806,7 @@ namespace VRCBatchUploader
                 ScaleMode.ScaleToFit);
             if (Event.current.type == EventType.MouseDown && thumbRect.Contains(Event.current.mousePosition))
             {
-                item.TryResolveGameObject();
-                if (item.avatarGameObject != null)
-                    EditorGUIUtility.PingObject(item.avatarGameObject);
+                VRCContentBackend.Current?.PingItem(item);
                 Event.current.Use();
             }
             GUILayout.Space(4);
@@ -1186,66 +1110,8 @@ namespace VRCBatchUploader
 #if VRC_SDK_VRCSDK3
         public static async Task OpenInVrcSdkAsync(UploadQueueItem item)
         {
-            if (item == null || !item.TryResolveGameObject() || item.avatarGameObject == null) return;
-            var go = item.avatarGameObject;
-            var descriptor = go.GetComponent<VRC.SDKBase.VRC_AvatarDescriptor>();
-            if (descriptor == null) return;
-
-            bool wasInactive = !go.activeSelf;
-            if (wasInactive) go.SetActive(true);
-            EditorGUIUtility.PingObject(go);
-
-            bool panelWasClosed = VRCSdkControlPanel.window == null;
-            EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
-            if (VRCSdkControlPanel.window != null)
-                VRCSdkControlPanel.window.Focus();
-
-            // Switch the SDK Control Panel to the Builder tab if needed
-            if (VRCSdkControlPanel.window != null)
-            {
-                var selectTab = typeof(VRCSdkControlPanel).GetMethod("SelectTab",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-                var panelTabEnum = typeof(VRCSdkControlPanel).GetNestedType("PanelTab",
-                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
-                if (selectTab != null && panelTabEnum != null)
-                {
-                    var builderTab = Enum.Parse(panelTabEnum, "Builder");
-                    selectTab.Invoke(VRCSdkControlPanel.window, new[] { builderTab });
-                }
-            }
-
-            // Wait briefly if the panel just opened or avatar was just activated so SDK builds its UI & avatar list
-            if (panelWasClosed || wasInactive)
-                await Task.Delay(250);
-
-            if (VRCSdkControlPanel.TryGetBuilder<VRC.SDK3A.Editor.IVRCSdkAvatarBuilderApi>(out var builderApi)
-                && builderApi is VRC.SDK3A.Editor.VRCSdkControlPanelAvatarBuilder builder)
-            {
-                // Refresh the builder's active avatar dropdown list if the avatar was just enabled
-                var findAvatars = typeof(VRC.SDK3A.Editor.VRCSdkControlPanelAvatarBuilder).GetMethod("FindAvatars",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-                findAvatars?.Invoke(builder, null);
-
-                var avatarsField = typeof(VRC.SDK3A.Editor.VRCSdkControlPanelAvatarBuilder).GetField("_avatars",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-                var selectorField = typeof(VRC.SDK3A.Editor.VRCSdkControlPanelAvatarBuilder).GetField("_avatarSelector",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-                var avatars = avatarsField?.GetValue(builder) as VRC.SDKBase.VRC_AvatarDescriptor[];
-                var selector = selectorField?.GetValue(builder);
-                if (avatars != null && selector != null)
-                {
-                    var list = new System.Collections.Generic.List<VRC.SDKBase.VRC_AvatarDescriptor>(avatars);
-                    int idx = list.IndexOf(descriptor);
-                    if (idx >= 0)
-                    {
-                        var setAvatars = selector.GetType().GetMethod("SetAvatars",
-                            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public);
-                        setAvatars?.Invoke(selector, new object[] { list, idx });
-                    }
-                }
-
-                VRC.SDK3A.Editor.VRCSdkControlPanelAvatarBuilder.SelectAvatar(descriptor);
-            }
+            if (VRCContentBackend.Current != null)
+                await VRCContentBackend.Current.OpenInVrcSdkAsync(item);
         }
 #endif
 
@@ -1328,6 +1194,34 @@ namespace VRCBatchUploader
             // ── Upload settings ───────────────────────────────────────────
             EditorGUILayout.LabelField(L10n.SettingsUploadTitle, EditorStyles.boldLabel);
             EditorGUILayout.BeginVertical("box");
+
+            if (VRCContentBackend.IsWorlds)
+            {
+                EditorGUILayout.LabelField(L10n.SettingsWorldPlatformsTitle, EditorStyles.miniBoldLabel);
+                bool pc    = VRCContentBackend.WorldUploadWindows;
+                bool quest = VRCContentBackend.WorldUploadQuest;
+                bool androidInstalled = BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android);
+
+                bool newPc = EditorGUILayout.ToggleLeft(L10n.SettingsWorldPC, pc);
+                EditorGUI.BeginDisabledGroup(!androidInstalled);
+                bool newQuest = EditorGUILayout.ToggleLeft(L10n.SettingsWorldQuest, androidInstalled && quest);
+                EditorGUI.EndDisabledGroup();
+
+                if (newPc != pc || newQuest != quest)
+                {
+                    if (!newPc && !newQuest) newPc = true;
+                    VRCContentBackend.WorldUploadWindows = newPc;
+                    VRCContentBackend.WorldUploadQuest   = newQuest;
+                    foreach (var it in _ctrl.Queue.items)
+                    {
+                        if (!it.isWorld) continue;
+                        it.EnsurePlatformList(EditorUserBuildSettings.activeBuildTarget);
+                        it.needsCheck = true;
+                    }
+                    QueuePersistence.Save(_ctrl.Queue);
+                }
+                GUILayout.Space(6);
+            }
 
             _ctrl.CountdownTotalSeconds = EditorGUILayout.IntField(
                 L10n.SettingsCountdownLabel, _ctrl.CountdownTotalSeconds);
@@ -1413,7 +1307,7 @@ namespace VRCBatchUploader
             EditorGUILayout.LabelField(L10n.SettingsAboutTitle, EditorStyles.boldLabel);
             EditorGUILayout.BeginVertical("box");
 
-            GUILayout.Label("VRC Batch Uploader  v1.7.0", EditorStyles.boldLabel);
+            GUILayout.Label("VRC Batch Uploader  v1.8.0", EditorStyles.boldLabel);
             GUILayout.Label(L10n.VersionDesc, EditorStyles.miniLabel);
 
             GUILayout.Space(6);
