@@ -1003,49 +1003,38 @@ namespace VRCBatchUploader
             bool canClick = !_ctrl.Queue.IsRunning && _ctrl.SwitchingTo == null;
 
             GUILayout.BeginHorizontal();
-            foreach (var platform in item.platforms)
+            if (item.isWorld)
             {
-                bool isBuildingThis = item.IsActive && item.activePlatform.HasValue && item.activePlatform.Value == platform;
-                bool isFailedThis   = item.failedPlatforms != null && item.failedPlatforms.Contains(platform);
-                bool isUploadedRun  = item.uploadedPlatforms != null && item.uploadedPlatforms.Contains(platform);
-                bool needsUp = true;
-                bool hasChangeInfo  = item.platformWillUpload != null && item.platformWillUpload.TryGetValue(platform, out needsUp);
-                // While running, show live per-run progress; when idle, trust actual fingerprint change detection!
-                bool isUpToDate     = _ctrl.Queue.IsRunning
-                    ? isUploadedRun
-                    : (hasChangeInfo ? !needsUp : isUploadedRun);
-
-                string shortName = UploadQueueItem.ShortPlatformName(platform);
-                string icon;
-                Color  col;
-                string stateDesc;
-                if (isBuildingThis)
+                bool androidSupported = BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android);
+                DrawWorldPlatformChip(item, BuildTarget.StandaloneWindows64, item.worldIncludeWindows, canClick, v =>
                 {
-                    icon = "⟳"; col = ColCyan; stateDesc = L10n.PlatformStateUploading;
-                }
-                else if (isFailedThis)
+                    if (!v && !item.worldIncludeQuest) return;
+                    item.worldIncludeWindows = v;
+                    item.worldPlatformsCustomized = true;
+                    item.EnsurePlatformList(EditorUserBuildSettings.activeBuildTarget);
+                    item.needsCheck = true;
+                    QueuePersistence.Save(_ctrl.Queue);
+                });
+                if (androidSupported)
                 {
-                    icon = "✗"; col = ColRed; stateDesc = L10n.PlatformStateFailed;
+                    GUILayout.Space(4);
+                    DrawWorldPlatformChip(item, BuildTarget.Android, item.worldIncludeQuest, canClick, v =>
+                    {
+                        if (!v && !item.worldIncludeWindows) return;
+                        item.worldIncludeQuest = v;
+                        item.worldPlatformsCustomized = true;
+                        item.EnsurePlatformList(EditorUserBuildSettings.activeBuildTarget);
+                        item.needsCheck = true;
+                        QueuePersistence.Save(_ctrl.Queue);
+                    });
                 }
-                else if (isUpToDate)
+            }
+            else
+            {
+                foreach (var platform in item.platforms)
                 {
-                    icon = "✓"; col = ColGreen; stateDesc = L10n.PlatformStateUpToDate;
+                    DrawPlatformPill(item, platform, enabledForBatch: true, canClick);
                 }
-                else
-                {
-                    icon = "↑"; col = ColAmber; stateDesc = L10n.PlatformStatePending;
-                }
-
-                EditorGUI.BeginDisabledGroup(!canClick);
-                Color prev = GUI.color;
-                GUI.color = col;
-                var content = new GUIContent($"{shortName} {icon}", $"{UploadQueueItem.PlatformName(platform)}: {stateDesc}");
-                if (GUILayout.Button(content, _styleSmallBtn, GUILayout.Height(17), GUILayout.ExpandWidth(false)))
-                {
-                    OnUploadSingleClicked(item, platform);
-                }
-                GUI.color = prev;
-                EditorGUI.EndDisabledGroup();
             }
 
 #if VRC_SDK_VRCSDK3
@@ -1082,6 +1071,66 @@ namespace VRCBatchUploader
 #endif
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
+        }
+
+        private void DrawWorldPlatformChip(UploadQueueItem item, BuildTarget platform, bool included, bool canClick, Action<bool> onToggle)
+        {
+            EditorGUI.BeginDisabledGroup(!canClick);
+            bool next = GUILayout.Toggle(included, GUIContent.none, GUILayout.Width(14), GUILayout.Height(17));
+            if (next != included) onToggle(next);
+            EditorGUI.EndDisabledGroup();
+
+            DrawPlatformPill(item, platform, included, canClick);
+        }
+
+        private void DrawPlatformPill(UploadQueueItem item, BuildTarget platform, bool enabledForBatch, bool canClick)
+        {
+            bool isBuildingThis = item.IsActive && item.activePlatform.HasValue && item.activePlatform.Value == platform;
+            bool isFailedThis   = item.failedPlatforms != null && item.failedPlatforms.Contains(platform);
+            bool isUploadedRun  = item.uploadedPlatforms != null && item.uploadedPlatforms.Contains(platform);
+            bool needsUp = true;
+            bool hasChangeInfo  = item.platformWillUpload != null && item.platformWillUpload.TryGetValue(platform, out needsUp);
+            bool isUpToDate     = _ctrl.Queue.IsRunning
+                ? isUploadedRun
+                : (hasChangeInfo ? !needsUp : isUploadedRun);
+
+            string shortName = UploadQueueItem.ShortPlatformName(platform);
+            string icon;
+            Color  col;
+            string stateDesc;
+            if (!enabledForBatch && !isBuildingThis)
+            {
+                icon = "—"; col = ColGrey; stateDesc = "Excluded from batch (check box to include, or click pill to upload once)";
+            }
+            else if (isBuildingThis)
+            {
+                icon = "⟳"; col = ColCyan; stateDesc = L10n.PlatformStateUploading;
+            }
+            else if (isFailedThis)
+            {
+                icon = "✗"; col = ColRed; stateDesc = L10n.PlatformStateFailed;
+            }
+            else if (isUpToDate)
+            {
+                icon = "✓"; col = ColGreen; stateDesc = L10n.PlatformStateUpToDate;
+            }
+            else
+            {
+                icon = "↑"; col = ColAmber; stateDesc = L10n.PlatformStatePending;
+            }
+
+            EditorGUI.BeginDisabledGroup(!canClick);
+            Color prev = GUI.color;
+            GUI.color = col;
+            var content = new GUIContent($"{shortName} {icon}", $"{UploadQueueItem.PlatformName(platform)}: {stateDesc}");
+            if (GUILayout.Button(content, _styleSmallBtn, GUILayout.Height(17), GUILayout.ExpandWidth(false)))
+            {
+                if (item.isWorld && !item.platforms.Contains(platform))
+                    item.platforms.Add(platform);
+                OnUploadSingleClicked(item, platform);
+            }
+            GUI.color = prev;
+            EditorGUI.EndDisabledGroup();
         }
 
         private void OnUploadSingleClicked(UploadQueueItem item, BuildTarget? onlyPlatform)

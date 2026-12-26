@@ -56,6 +56,11 @@ namespace VRCBatchUploader
         public List<BuildTarget> uploadedPlatforms = new List<BuildTarget>();
         public List<BuildTarget> failedPlatforms   = new List<BuildTarget>();
 
+        // Per-world target platform checkboxes (auto-derived from live VRChat platforms / SDK multiplatform until customized)
+        public bool worldPlatformsCustomized;
+        public bool worldIncludeWindows = true;
+        public bool worldIncludeQuest   = true;
+
         // What the avatar looked like when its upload began, and whether it was skipped for being the same as last time
         public string fingerprint;
         public bool isUnchanged;

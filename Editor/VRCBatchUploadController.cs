@@ -1017,6 +1017,11 @@ namespace VRCBatchUploader
                     }
 
                     item.isOnlineDataFetched = true;
+                    if (item.isWorld && !item.worldPlatformsCustomized)
+                    {
+                        item.EnsurePlatformList(EditorUserBuildSettings.activeBuildTarget);
+                        item.needsCheck = true;
+                    }
                     QueuePersistence.Save(Instance.Queue);
                     Debug.Log(L10n.LogOnlineDataFetched(item.avatarId, item.displayName));
                 }

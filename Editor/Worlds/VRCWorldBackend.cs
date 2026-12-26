@@ -131,11 +131,40 @@ namespace VRCBatchUploader
 
         public List<BuildTarget> DiscoverPlatforms(UploadQueueItem item, BuildTarget singlePlatform)
         {
+            bool androidSupported = BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android);
+
+            if (item != null && !item.worldPlatformsCustomized)
+            {
+                if (item.isOnlineDataFetched && item.onlinePlatforms != null && item.onlinePlatforms.Count > 0)
+                {
+                    // Auto-match what is already live on VRChat (so PC-only worlds stay PC-only unless toggled on!)
+                    item.worldIncludeWindows = item.onlinePlatforms.Contains("Win") || !item.onlinePlatforms.Contains("Quest");
+                    item.worldIncludeQuest   = androidSupported && item.onlinePlatforms.Contains("Quest");
+                }
+                else
+                {
+                    // New / unfetched world: honor VRChat World SDK's multiplatform selection if active, else Settings defaults
+                    var sdkPlatforms = WorldBuilderSessionState.WorldPlatforms;
+                    if (sdkPlatforms != null && sdkPlatforms.Count > 0)
+                    {
+                        item.worldIncludeWindows = sdkPlatforms.Contains(BuildTarget.StandaloneWindows64);
+                        item.worldIncludeQuest   = androidSupported && sdkPlatforms.Contains(BuildTarget.Android);
+                        if (!item.worldIncludeWindows && !item.worldIncludeQuest)
+                            item.worldIncludeWindows = true;
+                    }
+                    else
+                    {
+                        item.worldIncludeWindows = VRCContentBackend.WorldUploadWindows;
+                        item.worldIncludeQuest   = androidSupported && VRCContentBackend.WorldUploadQuest;
+                    }
+                }
+            }
+
             var list = new List<BuildTarget>();
-            if (VRCContentBackend.WorldUploadWindows)
-                list.Add(BuildTarget.StandaloneWindows64);
-            if (VRCContentBackend.WorldUploadQuest && BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
-                list.Add(BuildTarget.Android);
+            bool includeWin   = item != null ? item.worldIncludeWindows : VRCContentBackend.WorldUploadWindows;
+            bool includeQuest = androidSupported && (item != null ? item.worldIncludeQuest : VRCContentBackend.WorldUploadQuest);
+            if (includeWin)   list.Add(BuildTarget.StandaloneWindows64);
+            if (includeQuest) list.Add(BuildTarget.Android);
             if (list.Count == 0)
                 list.Add(singlePlatform);
             return list;
