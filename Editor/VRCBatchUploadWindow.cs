@@ -444,8 +444,8 @@ namespace VRCBatchUploader
 
 #if VRC_SDK_VRCSDK3
             EditorGUI.BeginDisabledGroup(_ctrl.IsRefreshingLive || _ctrl.Queue.TotalCount == 0);
-            if (GUILayout.Button(new GUIContent(_ctrl.IsRefreshingLive ? "Checking..." : "Check Live",
-                "Query VRChat API to show which platforms (Win/Quest) are currently live for each avatar"),
+            if (GUILayout.Button(new GUIContent(_ctrl.IsRefreshingLive ? L10n.BtnCheckingLive : L10n.BtnCheckLive,
+                L10n.TipCheckLive),
                 EditorStyles.toolbarButton, GUILayout.Width(76)))
             {
                 _ = _ctrl.RefreshAllLiveStatusAsync();
@@ -511,7 +511,7 @@ namespace VRCBatchUploader
 
             // ── Search & Filter bar ─────────────────────────────────────────
             GUILayout.BeginHorizontal(EditorStyles.toolbar);
-            GUILayout.Label("Search:", EditorStyles.miniLabel, GUILayout.Width(46));
+            GUILayout.Label(L10n.LblSearch, EditorStyles.miniLabel, GUILayout.Width(46));
             _searchText = EditorGUILayout.TextField(_searchText, EditorStyles.toolbarSearchField, GUILayout.MinWidth(120), GUILayout.ExpandWidth(true));
             if (!string.IsNullOrEmpty(_searchText))
             {
@@ -522,10 +522,10 @@ namespace VRCBatchUploader
                 }
             }
             GUILayout.Space(4);
-            FilterBtn("All",     QueueFilter.All,           30);
-            FilterBtn("Changed", QueueFilter.Changed,       56);
-            FilterBtn("Multi",   QueueFilter.MultiPlatform, 40);
-            FilterBtn("Failed",  QueueFilter.Failed,        44);
+            FilterBtn(L10n.FilterAll,     QueueFilter.All,           44);
+            FilterBtn(L10n.FilterChanged, QueueFilter.Changed,       58);
+            FilterBtn(L10n.FilterMulti,   QueueFilter.MultiPlatform, 48);
+            FilterBtn(L10n.FilterFailed,  QueueFilter.Failed,        44);
             GUILayout.EndHorizontal();
 
             // ── Queue list ──────────────────────────────────────────────────
@@ -550,7 +550,7 @@ namespace VRCBatchUploader
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Space(6);
-                GUILayout.Label($"Showing {visibleIndices.Count} / {_ctrl.Queue.TotalCount}", EditorStyles.miniLabel);
+                GUILayout.Label(L10n.LblShowingCount(visibleIndices.Count, _ctrl.Queue.TotalCount), EditorStyles.miniLabel);
                 GUILayout.EndHorizontal();
             }
 
@@ -558,7 +558,7 @@ namespace VRCBatchUploader
             if (visibleIndices.Count == 0)
             {
                 GUILayout.Space(20);
-                GUILayout.Label("No avatars match the current search/filter.", EditorStyles.centeredGreyMiniLabel);
+                GUILayout.Label(L10n.LblNoSearchMatches, EditorStyles.centeredGreyMiniLabel);
             }
             else
             {
@@ -995,8 +995,8 @@ namespace VRCBatchUploader
             Color prevBtnCol = GUI.color;
             GUI.color = ColGreen;
             string upTip = item.IsMultiPlatform
-                ? $"Upload just {item.displayName} ({string.Join(" + ", item.platforms.Select(UploadQueueItem.ShortPlatformName))})"
-                : $"Upload just {item.displayName}";
+                ? L10n.TipUploadSinglePlatforms(item.displayName, string.Join(" + ", item.platforms.Select(UploadQueueItem.ShortPlatformName)))
+                : L10n.TipUploadSingle(item.displayName);
             if (GUILayout.Button(new GUIContent("▶", upTip), _styleSmallBtn, GUILayout.Width(26), GUILayout.Height(18)))
             {
                 OnUploadSingleClicked(item, null);
@@ -1007,7 +1007,7 @@ namespace VRCBatchUploader
 #if VRC_SDK_VRCSDK3
             Color prevSdkCol = GUI.color;
             GUI.color = ColCyan;
-            if (GUILayout.Button(new GUIContent("↗", $"Open {item.displayName} in VRChat SDK Builder"), _styleSmallBtn, GUILayout.Width(26), GUILayout.Height(18)))
+            if (GUILayout.Button(new GUIContent("↗", L10n.TipOpenInSdk(item.displayName)), _styleSmallBtn, GUILayout.Width(26), GUILayout.Height(18)))
             {
                 _ = OpenInVrcSdkAsync(item);
             }
@@ -1097,19 +1097,19 @@ namespace VRCBatchUploader
                 string stateDesc;
                 if (isBuildingThis)
                 {
-                    icon = "⟳"; col = ColCyan; stateDesc = "Uploading now";
+                    icon = "⟳"; col = ColCyan; stateDesc = L10n.PlatformStateUploading;
                 }
                 else if (isFailedThis)
                 {
-                    icon = "✗"; col = ColRed; stateDesc = "Failed — click to retry just this platform";
+                    icon = "✗"; col = ColRed; stateDesc = L10n.PlatformStateFailed;
                 }
                 else if (isUpToDate)
                 {
-                    icon = "✓"; col = ColGreen; stateDesc = "Up to date locally — click to re-upload just this platform";
+                    icon = "✓"; col = ColGreen; stateDesc = L10n.PlatformStateUpToDate;
                 }
                 else
                 {
-                    icon = "↑"; col = ColAmber; stateDesc = "Changed / Pending — click to upload just this platform";
+                    icon = "↑"; col = ColAmber; stateDesc = L10n.PlatformStatePending;
                 }
 
                 EditorGUI.BeginDisabledGroup(!canClick);
@@ -1133,9 +1133,9 @@ namespace VRCBatchUploader
                     bool allLive = item.platforms.All(p => item.onlinePlatforms.Contains(UploadQueueItem.ShortPlatformName(p)));
                     Color prev = GUI.color;
                     GUI.color = allLive ? ColGreen : ColAmber;
-                    string liveText = "Live: " + string.Join(", ", item.onlinePlatforms);
+                    string liveText = L10n.LblLivePlatforms(string.Join(", ", item.onlinePlatforms));
                     GUILayout.Label(new GUIContent(liveText,
-                        allLive ? "All configured platforms are live on VRChat" : "Some configured platforms are not live on VRChat yet"),
+                        allLive ? L10n.TipLiveAll : L10n.TipLivePartial),
                         EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
                     GUI.color = prev;
                 }
@@ -1143,12 +1143,12 @@ namespace VRCBatchUploader
                 {
                     Color prev = GUI.color;
                     GUI.color = ColAmber;
-                    GUILayout.Label("Live: none", EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
+                    GUILayout.Label(L10n.LblLiveNone, EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
                     GUI.color = prev;
                 }
 
                 EditorGUI.BeginDisabledGroup(item.isFetchingOnlineData);
-                if (GUILayout.Button(new GUIContent("↻", "Refresh live platforms from VRChat"),
+                if (GUILayout.Button(new GUIContent("↻", L10n.TipRefreshLive),
                     _styleSmallBtn, GUILayout.Width(18), GUILayout.Height(16)))
                 {
                     VRCBatchUploadController.FetchOnlineDataAsync(item, force: true);
@@ -1176,7 +1176,7 @@ namespace VRCBatchUploader
                 }
                 if (!EditorUtility.DisplayDialog(
                     L10n.WarnNoBlueprintTitle,
-                    $"Create and upload a new avatar for \"{item.displayName}\"?",
+                    L10n.ConfirmCreateSingleAvatar(item.displayName),
                     L10n.BtnCreateNewAvatars, L10n.DialogCancel))
                     return;
             }
@@ -1413,14 +1413,14 @@ namespace VRCBatchUploader
             EditorGUILayout.LabelField(L10n.SettingsAboutTitle, EditorStyles.boldLabel);
             EditorGUILayout.BeginVertical("box");
 
-            GUILayout.Label("VRC Batch Uploader  v1.6.0", EditorStyles.boldLabel);
+            GUILayout.Label("VRC Batch Uploader  v1.7.0", EditorStyles.boldLabel);
             GUILayout.Label(L10n.VersionDesc, EditorStyles.miniLabel);
 
             GUILayout.Space(6);
 
             EditorGUILayout.BeginHorizontal();
             if (GUILayout.Button(L10n.BtnGitHub, GUILayout.Height(24)))
-                Application.OpenURL("https://github.com/steinlogic/vrc-batch-uploader");
+                Application.OpenURL("https://github.com/ethanp4/vrc-batch-uploader");
             if (GUILayout.Button(L10n.BtnAuthor, GUILayout.Height(24)))
                 Application.OpenURL("https://github.com/steinlogic");
             EditorGUILayout.EndHorizontal();

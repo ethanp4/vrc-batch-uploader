@@ -1291,5 +1291,170 @@ namespace VRCBatchUploader
             _ =>
                 $"[VRCBatchUploader] Webhook 测试失败: {err}"
         };
+
+        // ══════════════════════════════════════════════════════════════════════
+        // v1.7.0 — Multiplatform, Live Status, Search & SDK Quick-Open Strings
+        // ══════════════════════════════════════════════════════════════════════
+
+        public static string BtnCheckLive => _lang switch {
+            AppLanguage.Japanese => "公開確認",
+            AppLanguage.English  => "Check Live",
+            AppLanguage.Korean   => "배포 확인",
+            _                    => "检查线上"
+        };
+
+        public static string BtnCheckingLive => _lang switch {
+            AppLanguage.Japanese => "確認中...",
+            AppLanguage.English  => "Checking...",
+            AppLanguage.Korean   => "확인 중...",
+            _                    => "检查中..."
+        };
+
+        public static string TipCheckLive => _lang switch {
+            AppLanguage.Japanese => "VRChat API に問い合わせて、各アバターで公開中のプラットフォーム（Win/Quest）を確認します",
+            AppLanguage.English  => "Query VRChat API to show which platforms (Win/Quest) are currently live for each avatar",
+            AppLanguage.Korean   => "VRChat API에 조회하여 각 아바타의 현재 배포된 플랫폼(Win/Quest)을 표시합니다",
+            _                    => "查询 VRChat API，显示每个模型当前已发布的平台（Win/Quest）"
+        };
+
+        public static string LblSearch => _lang switch {
+            AppLanguage.Japanese => "検索:",
+            AppLanguage.English  => "Search:",
+            AppLanguage.Korean   => "검색:",
+            _                    => "搜索:"
+        };
+
+        public static string FilterAll => _lang switch {
+            AppLanguage.Japanese => "すべて",
+            AppLanguage.English  => "All",
+            AppLanguage.Korean   => "전체",
+            _                    => "全部"
+        };
+
+        public static string FilterChanged => _lang switch {
+            AppLanguage.Japanese => "変更あり",
+            AppLanguage.English  => "Changed",
+            AppLanguage.Korean   => "변경됨",
+            _                    => "有更改"
+        };
+
+        public static string FilterMulti => _lang switch {
+            AppLanguage.Japanese => "マルチ",
+            AppLanguage.English  => "Multi",
+            AppLanguage.Korean   => "멀티",
+            _                    => "多平台"
+        };
+
+        public static string FilterFailed => _lang switch {
+            AppLanguage.Japanese => "失敗",
+            AppLanguage.English  => "Failed",
+            AppLanguage.Korean   => "실패",
+            _                    => "失败"
+        };
+
+        public static string LblShowingCount(int shown, int total) => _lang switch {
+            AppLanguage.Japanese => $"表示中: {shown} / {total}",
+            AppLanguage.English  => $"Showing {shown} / {total}",
+            AppLanguage.Korean   => $"표시 중: {shown} / {total}",
+            _                    => $"当前显示 {shown} / {total}"
+        };
+
+        public static string LblNoSearchMatches => _lang switch {
+            AppLanguage.Japanese => "検索・フィルター条件に一致するアバターがありません。",
+            AppLanguage.English  => "No avatars match the current search/filter.",
+            AppLanguage.Korean   => "현재 검색/필터 조건에 일치하는 아바타가 없습니다.",
+            _                    => "没有符合当前搜索或筛选条件的模型。"
+        };
+
+        public static string TipUploadSingle(string name) => _lang switch {
+            AppLanguage.Japanese => $"{name} のみアップロード",
+            AppLanguage.English  => $"Upload just {name}",
+            AppLanguage.Korean   => $"{name}만 업로드",
+            _                    => $"仅上传 {name}"
+        };
+
+        public static string TipUploadSinglePlatforms(string name, string platforms) => _lang switch {
+            AppLanguage.Japanese => $"{name} のみアップロード ({platforms})",
+            AppLanguage.English  => $"Upload just {name} ({platforms})",
+            AppLanguage.Korean   => $"{name}만 업로드 ({platforms})",
+            _                    => $"仅上传 {name} ({platforms})"
+        };
+
+        public static string TipOpenInSdk(string name) => _lang switch {
+            AppLanguage.Japanese => $"VRChat SDK Builder で {name} を開く",
+            AppLanguage.English  => $"Open {name} in VRChat SDK Builder",
+            AppLanguage.Korean   => $"VRChat SDK Builder에서 {name} 열기",
+            _                    => $"在 VRChat SDK Builder 中打开 {name}"
+        };
+
+        public static string PlatformStateUploading => _lang switch {
+            AppLanguage.Japanese => "アップロード中",
+            AppLanguage.English  => "Uploading now",
+            AppLanguage.Korean   => "업로드 중",
+            _                    => "正在上传"
+        };
+
+        public static string PlatformStateFailed => _lang switch {
+            AppLanguage.Japanese => "失敗 — クリックでこのプラットフォームのみ再試行",
+            AppLanguage.English  => "Failed — click to retry just this platform",
+            AppLanguage.Korean   => "실패 — 클릭하여 이 플랫폼만 재시도",
+            _                    => "失败 — 点击仅重试此平台"
+        };
+
+        public static string PlatformStateUpToDate => _lang switch {
+            AppLanguage.Japanese => "ローカル最新 — クリックでこのプラットフォームのみ再アップロード",
+            AppLanguage.English  => "Up to date locally — click to re-upload just this platform",
+            AppLanguage.Korean   => "로컬 최신 — 클릭하여 이 플랫폼만 다시 업로드",
+            _                    => "本地最新 — 点击仅重新上传此平台"
+        };
+
+        public static string PlatformStatePending => _lang switch {
+            AppLanguage.Japanese => "変更あり / 待機中 — クリックでこのプラットフォームのみアップロード",
+            AppLanguage.English  => "Changed / Pending — click to upload just this platform",
+            AppLanguage.Korean   => "변경됨 / 대기 중 — 클릭하여 이 플랫폼만 업로드",
+            _                    => "有更改 / 待上传 — 点击仅上传此平台"
+        };
+
+        public static string LblLivePlatforms(string platforms) => _lang switch {
+            AppLanguage.Japanese => $"公開中: {platforms}",
+            AppLanguage.English  => $"Live: {platforms}",
+            AppLanguage.Korean   => $"배포됨: {platforms}",
+            _                    => $"线上: {platforms}"
+        };
+
+        public static string LblLiveNone => _lang switch {
+            AppLanguage.Japanese => "公開中: なし",
+            AppLanguage.English  => "Live: none",
+            AppLanguage.Korean   => "배포됨: 없음",
+            _                    => "线上: 无"
+        };
+
+        public static string TipLiveAll => _lang switch {
+            AppLanguage.Japanese => "設定済みの全プラットフォームが VRChat に公開されています",
+            AppLanguage.English  => "All configured platforms are live on VRChat",
+            AppLanguage.Korean   => "설정된 모든 플랫폼이 VRChat에 배포되어 있습니다",
+            _                    => "所有配置的平台均已在 VRChat 上线"
+        };
+
+        public static string TipLivePartial => _lang switch {
+            AppLanguage.Japanese => "一部のプラットフォームがまだ VRChat に公開されていません",
+            AppLanguage.English  => "Some configured platforms are not live on VRChat yet",
+            AppLanguage.Korean   => "일부 플랫폼이 아직 VRChat에 배포되지 않았습니다",
+            _                    => "部分配置的平台尚未在 VRChat 上线"
+        };
+
+        public static string TipRefreshLive => _lang switch {
+            AppLanguage.Japanese => "VRChat から公開中プラットフォームを再取得",
+            AppLanguage.English  => "Refresh live platforms from VRChat",
+            AppLanguage.Korean   => "VRChat에서 배포된 플랫폼 새로고침",
+            _                    => "从 VRChat 刷新线上已发布平台"
+        };
+
+        public static string ConfirmCreateSingleAvatar(string name) => _lang switch {
+            AppLanguage.Japanese => $"「{name}」を新しいアバターとして作成してアップロードしますか？",
+            AppLanguage.English  => $"Create and upload a new avatar for \"{name}\"?",
+            AppLanguage.Korean   => $"\"{name}\"을(를) 새 아바타로 만들어 업로드하시겠습니까?",
+            _                    => $"确定要为“{name}”创建并上传新模型吗？"
+        };
     }
 }
