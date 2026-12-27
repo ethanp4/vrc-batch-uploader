@@ -472,6 +472,14 @@ namespace VRCBatchUploader
                         ? task.thumbnailPath
                         : null;
 
+                    // VRCSdkControlPanelWorldBuilder.CheckBlueprintChanges() polls every 1s while UiEnabled is true;
+                    // on a brand-new world, BuildAndUpload assigns a fresh wrld_* ID before setting BuildState=Building,
+                    // which causes CheckBlueprintChanges to think it's unowned and clear it mid-agreement unless UiEnabled=false!
+                    var uiEnabledProp = builderApi.GetType().GetProperty("UiEnabled",
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                    bool hadUiEnabled = uiEnabledProp != null && uiEnabledProp.CanWrite;
+                    if (hadUiEnabled) uiEnabledProp.SetValue(builderApi, false);
+
                     using (var modalCts = new CancellationTokenSource())
                     {
                         _ = VRCUploadAutomator.AutoAcceptModalAsync(modalCts.Token);
@@ -482,6 +490,7 @@ namespace VRCBatchUploader
                         finally
                         {
                             modalCts.Cancel();
+                            if (hadUiEnabled) uiEnabledProp.SetValue(builderApi, true);
                             if (isFirstUpload && pipeline != null)
                             {
                                 task.avatarId = pipeline.blueprintId ?? string.Empty;
