@@ -13,6 +13,7 @@
 
 Forked from [steinlogic/vrc-batch-uploader](https://github.com/steinlogic/vrc-batch-uploader) and packaged as a native Unity Package Manager (UPM) package with major multiplatform, world-publishing, UI, and performance upgrades:
 
+- **🔓 Public / Private Switching (v1.9.0):** Each uploaded avatar row shows a `Public` / `Private` pill read from the VRChat API; click it to flip visibility (making public asks first). The `Visibility` toolbar menu switches every avatar currently shown (respecting search and filters) in one go. Uses `VRCApi.UpdateAvatarInfo`, the same call as the SDK's own visibility dropdown. Worlds show their status read-only, since they go public through Community Labs.
 - **🌍 VRChat Worlds Support (v1.8.0):** Automatically adapts to whichever SDK (`com.vrchat.avatars` or `com.vrchat.worlds`) is installed via assembly `defineConstraints`. In World projects, `Scan Worlds` discovers `.unity` scenes under `Assets/` containing a `VRCSceneDescriptor` (direct or prefab), supports drag-and-drop scenes, builds PC + Quest with automatic Android/ASTC platform switching, fetches live `VRCApi.GetWorld` status, and stores queues per-project in `UserSettings/VRCBatchUploaderQueue.json`.
 
 - **📱 Full Per-Platform PC & Quest Tracking:** Automatically detects VRChat SDK `PerPlatformOverrides` (Android overrides), batches all Windows builds first, switches to Android/ASTC for Quest builds, and switches back to Windows when finished. Tracks per-platform fingerprints and upload timestamps in `UserSettings/VRCBatchUploads.json`.

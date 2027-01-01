@@ -376,9 +376,16 @@ namespace VRCBatchUploader
             {
                 DisplayName   = worldData.Name,
                 LivePlatforms = livePlatforms,
-                ThumbnailUrl  = thumbUrl
+                ThumbnailUrl  = thumbUrl,
+                ReleaseStatus = worldData.ReleaseStatus
             };
         }
+
+        // Worlds become public through Community Labs (SDK Builder "Publish"), not a plain status flip
+        public bool CanChangeReleaseStatus => false;
+
+        public Task<string> SetReleaseStatusAsync(string blueprintId, string releaseStatus, CancellationToken ct)
+            => throw new NotSupportedException("World visibility is changed with Publish to Community Labs in the VRChat SDK.");
 
         public async Task OpenInVrcSdkAsync(UploadQueueItem item)
         {

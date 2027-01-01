@@ -16,6 +16,8 @@ namespace VRCBatchUploader
         public string DisplayName;
         public List<string> LivePlatforms;
         public string ThumbnailUrl;
+        /// <summary>VRChat release status ("public" / "private"), or null if unknown.</summary>
+        public string ReleaseStatus;
     }
 
     public interface IVRCContentBackend
@@ -60,6 +62,13 @@ namespace VRCBatchUploader
 
         /// <summary>Fetches live online metadata (display name, live platforms, thumbnail URL) from VRChat API.</summary>
         Task<OnlineContentInfo?> FetchOnlineInfoAsync(string blueprintId, bool forceRefresh);
+
+        /// <summary>True if this backend can switch content between public and private (avatars only;
+        /// worlds go public through the SDK's Community Labs publish flow instead).</summary>
+        bool CanChangeReleaseStatus { get; }
+
+        /// <summary>Sets the release status ("public" / "private") on VRChat and returns the status the API reports back.</summary>
+        Task<string> SetReleaseStatusAsync(string blueprintId, string releaseStatus, CancellationToken ct);
 
         /// <summary>Opens the item in the VRChat SDK Control Panel Builder tab.</summary>
         Task OpenInVrcSdkAsync(UploadQueueItem item);

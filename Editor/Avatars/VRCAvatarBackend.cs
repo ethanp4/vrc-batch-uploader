@@ -214,8 +214,23 @@ namespace VRCBatchUploader
             {
                 DisplayName   = avatarData.Name,
                 LivePlatforms = livePlatforms,
-                ThumbnailUrl  = thumbUrl
+                ThumbnailUrl  = thumbUrl,
+                ReleaseStatus = avatarData.ReleaseStatus
             };
+        }
+
+        public bool CanChangeReleaseStatus => true;
+
+        public async Task<string> SetReleaseStatusAsync(string blueprintId, string releaseStatus, CancellationToken ct)
+        {
+            if (string.IsNullOrEmpty(blueprintId)) throw new ArgumentException("No Blueprint ID", nameof(blueprintId));
+            // Re-fetch so name/description/tags/styles are sent back unchanged (UpdateAvatarInfo PUTs all of them)
+            var avatarData = await VRCApi.GetAvatar(blueprintId, forceRefresh: true, cancellationToken: ct);
+            if (string.Equals(avatarData.ReleaseStatus, releaseStatus, StringComparison.OrdinalIgnoreCase))
+                return avatarData.ReleaseStatus;
+            avatarData.ReleaseStatus = releaseStatus;
+            var updated = await VRCApi.UpdateAvatarInfo(blueprintId, avatarData, ct);
+            return string.IsNullOrEmpty(updated.ReleaseStatus) ? releaseStatus : updated.ReleaseStatus;
         }
 
         public async Task OpenInVrcSdkAsync(UploadQueueItem item)

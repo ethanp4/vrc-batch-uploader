@@ -116,6 +116,10 @@ namespace VRCBatchUploader
         public bool   isOnlineDataFetched;                     // persisted across platform-switch reloads
         [NonSerialized] public bool isFetchingOnlineData;      // true while async fetch in progress
         public string onlineDisplayName;                       // real name from VRChat API
+        public string onlineReleaseStatus;                     // "public" / "private" from VRChat API (null = unknown)
+        [NonSerialized] public bool isChangingReleaseStatus;   // true while a public/private switch is in flight
+
+        public bool IsPublic => string.Equals(onlineReleaseStatus, "public", StringComparison.OrdinalIgnoreCase);
 
         public UploadQueueItem() { }
 
@@ -612,6 +616,7 @@ namespace VRCBatchUploader
         /// </summary>
         public static void DetachSingleItem(UploadQueueItem item)
         {
+            item.onlineReleaseStatus = null;
             if (VRCContentBackend.Current != null)
             {
                 VRCContentBackend.Current.DetachBlueprintId(item);

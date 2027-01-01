@@ -443,6 +443,21 @@ namespace VRCBatchUploader
                 _ = _ctrl.RefreshAllLiveStatusAsync();
             }
             EditorGUI.EndDisabledGroup();
+
+            if (VRCContentBackend.Current != null && VRCContentBackend.Current.CanChangeReleaseStatus)
+            {
+                EditorGUI.BeginDisabledGroup(_ctrl.IsChangingReleaseStatus || _ctrl.Queue.TotalCount == 0);
+                var visRect = GUILayoutUtility.GetRect(new GUIContent(L10n.BtnVisibility), EditorStyles.toolbarDropDown, GUILayout.Width(78));
+                if (GUI.Button(visRect, new GUIContent(_ctrl.IsChangingReleaseStatus ? L10n.BtnVisibilityBusy : L10n.BtnVisibility,
+                    L10n.TipVisibilityMenu), EditorStyles.toolbarDropDown))
+                {
+                    var menu = new GenericMenu();
+                    menu.AddItem(new GUIContent(L10n.MenuMakeShownPublic),  false, () => SetVisibilityForShown(true));
+                    menu.AddItem(new GUIContent(L10n.MenuMakeShownPrivate), false, () => SetVisibilityForShown(false));
+                    menu.DropDown(visRect);
+                }
+                EditorGUI.EndDisabledGroup();
+            }
 #endif
 
             GUILayout.FlexibleSpace();
@@ -997,6 +1012,77 @@ namespace VRCBatchUploader
             EditorGUILayout.EndVertical();
         }
 
+#if VRC_SDK_VRCSDK3
+        // ── Public / private ─────────────────────────────────────────────────
+
+        private void DrawVisibilityPill(UploadQueueItem item)
+        {
+            if (string.IsNullOrEmpty(item.onlineReleaseStatus) && !item.isChangingReleaseStatus) return;
+
+            GUILayout.Space(4);
+            bool isPublic = item.IsPublic;
+            string label = item.isChangingReleaseStatus ? L10n.LblVisibilityChanging
+                         : isPublic ? L10n.LblPublic : L10n.LblPrivate;
+            bool canChange = _ctrl.CanChangeReleaseStatus(item);
+            string tip = !(VRCContentBackend.Current?.CanChangeReleaseStatus ?? false) ? L10n.TipVisibilityWorld
+                       : isPublic ? L10n.TipMakePrivate : L10n.TipMakePublic;
+
+            Color prev = GUI.color;
+            GUI.color = isPublic ? ColCyan : ColGrey;
+            EditorGUI.BeginDisabledGroup(!canChange);
+            if (GUILayout.Button(new GUIContent(label, tip), _styleSmallBtn, GUILayout.ExpandWidth(false), GUILayout.Height(16)))
+            {
+                bool makePublic = !isPublic;
+                if (!makePublic || EditorUtility.DisplayDialog(L10n.WindowTitle,
+                        L10n.ConfirmMakePublic(item.displayName), L10n.BtnMakePublic, L10n.BtnCancel))
+                    _ = SetVisibilitySingleAsync(item, makePublic);
+            }
+            EditorGUI.EndDisabledGroup();
+            GUI.color = prev;
+        }
+
+        private async Task SetVisibilitySingleAsync(UploadQueueItem item, bool makePublic)
+        {
+            string err = await _ctrl.SetReleaseStatusAsync(item, makePublic);
+            ShowNotification(new GUIContent(err == null
+                ? L10n.NotifyVisibilityChanged(item.displayName, item.onlineReleaseStatus)
+                : L10n.NotifyVisibilityFailed(item.displayName, err)));
+            Repaint();
+        }
+
+        /// <summary>Switches every queued item that passes the current search/filter.</summary>
+        private void SetVisibilityForShown(bool makePublic)
+        {
+            if (!VRC.Core.APIUser.IsLoggedIn)
+            {
+                ShowNotification(new GUIContent(L10n.ErrNotLoggedInVisibility));
+                return;
+            }
+            string wanted = makePublic ? "public" : "private";
+            var targets = _ctrl.Queue.items.Where(i => MatchesFilter(i) && _ctrl.CanChangeReleaseStatus(i)
+                && !string.Equals(i.onlineReleaseStatus, wanted, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (targets.Count == 0)
+            {
+                ShowNotification(new GUIContent(L10n.NotifyVisibilityNothing));
+                return;
+            }
+            string names = string.Join("\n", targets.Take(15).Select(i => "• " + i.displayName))
+                         + (targets.Count > 15 ? $"\n… +{targets.Count - 15}" : "");
+            if (!EditorUtility.DisplayDialog(L10n.WindowTitle,
+                    L10n.ConfirmBulkVisibility(targets.Count, makePublic) + "\n\n" + names,
+                    makePublic ? L10n.BtnMakePublic : L10n.BtnMakePrivate, L10n.BtnCancel))
+                return;
+            _ = SetVisibilityBulkAsync(targets, makePublic);
+        }
+
+        private async Task SetVisibilityBulkAsync(System.Collections.Generic.List<UploadQueueItem> targets, bool makePublic)
+        {
+            var (changed, failed) = await _ctrl.SetReleaseStatusAsync(targets, makePublic);
+            ShowNotification(new GUIContent(L10n.NotifyBulkVisibility(changed, failed, makePublic)));
+            Repaint();
+        }
+#endif
+
         private void DrawPlatformBadges(UploadQueueItem item)
         {
             item.SyncUploadedPlatformsFromLegacy();
@@ -1067,6 +1153,8 @@ namespace VRCBatchUploader
                     VRCBatchUploadController.FetchOnlineDataAsync(item, force: true);
                 }
                 EditorGUI.EndDisabledGroup();
+
+                DrawVisibilityPill(item);
             }
 #endif
             GUILayout.FlexibleSpace();

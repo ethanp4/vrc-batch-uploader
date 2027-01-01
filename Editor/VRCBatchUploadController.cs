@@ -997,6 +997,7 @@ namespace VRCBatchUploader
                         item.displayName       = info.Value.DisplayName;
                     }
                     item.onlinePlatforms = info.Value.LivePlatforms ?? new List<string>();
+                    item.onlineReleaseStatus = info.Value.ReleaseStatus;
 
                     string thumbUrl = info.Value.ThumbnailUrl;
                     if (!string.IsNullOrEmpty(thumbUrl) && item.thumbnailPreview == null)
@@ -1049,6 +1050,76 @@ namespace VRCBatchUploader
                 FetchOnlineDataAsync(item, force: true);
                 await Task.Delay(250);
             }
+        }
+
+        // ── Public / private switching ────────────────────────────────────────
+
+        private bool _isChangingReleaseStatus;
+        public  bool IsChangingReleaseStatus => _isChangingReleaseStatus;
+
+        /// <summary>True if this item can be switched between public and private right now.</summary>
+        public bool CanChangeReleaseStatus(UploadQueueItem item)
+            => item != null
+            && VRCContentBackend.Current != null && VRCContentBackend.Current.CanChangeReleaseStatus
+            && !string.IsNullOrEmpty(item.avatarId)
+            && !item.IsActive                 // an upload in flight would write its own status back
+            && !item.isChangingReleaseStatus;
+
+        /// <summary>Sets one item public or private on VRChat. Returns null on success, else the error message.</summary>
+        public async Task<string> SetReleaseStatusAsync(UploadQueueItem item, bool makePublic)
+        {
+            if (!CanChangeReleaseStatus(item)) return L10n.ErrCannotChangeVisibility;
+            if (!VRC.Core.APIUser.IsLoggedIn) return L10n.ErrNotLoggedInVisibility;
+
+            string wanted = makePublic ? "public" : "private";
+            item.isChangingReleaseStatus = true;
+            NotifyStateChanged();
+            try
+            {
+                item.onlineReleaseStatus = await VRCContentBackend.Current.SetReleaseStatusAsync(
+                    item.avatarId, wanted, CancellationToken.None);
+                QueuePersistence.Save(Queue);
+                Debug.Log(L10n.LogVisibilityChanged(item.displayName, item.onlineReleaseStatus));
+                return null;
+            }
+            catch (Exception ex)
+            {
+                string msg = ex is VRC.SDKBase.Editor.Api.ApiErrorException api ? api.ErrorMessage : ex.Message;
+                Debug.LogError(L10n.LogVisibilityFailed(item.displayName, wanted, msg));
+                return msg;
+            }
+            finally
+            {
+                item.isChangingReleaseStatus = false;
+                NotifyStateChanged();
+            }
+        }
+
+        /// <summary>Sets several items public or private, one at a time. Returns (changed, failed) counts.</summary>
+        public async Task<(int changed, int failed)> SetReleaseStatusAsync(List<UploadQueueItem> items, bool makePublic)
+        {
+            if (_isChangingReleaseStatus) return (0, 0);
+            _isChangingReleaseStatus = true;
+            NotifyStateChanged();
+            int changed = 0, failed = 0;
+            try
+            {
+                string wanted = makePublic ? "public" : "private";
+                foreach (var item in items)
+                {
+                    if (!CanChangeReleaseStatus(item)) continue;
+                    if (string.Equals(item.onlineReleaseStatus, wanted, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (await SetReleaseStatusAsync(item, makePublic) == null) changed++;
+                    else failed++;
+                    await Task.Delay(250); // stay gentle with the VRChat API
+                }
+            }
+            finally
+            {
+                _isChangingReleaseStatus = false;
+                NotifyStateChanged();
+            }
+            return (changed, failed);
         }
 
         private bool _isRefreshingLive;

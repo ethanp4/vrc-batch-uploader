@@ -1506,5 +1506,167 @@ namespace VRCBatchUploader
             AppLanguage.Korean   => $"[VRCBatchUploader] 월드 스캔 완료: {n}개 씬 추가됨",
             _                    => $"[VRCBatchUploader] 世界扫描完成：新增 {n} 个世界场景"
         };
+
+        // ── Public / private (v1.9.0) ────────────────────────────────────────
+        public static string BtnVisibility => _lang switch {
+            AppLanguage.Japanese => "公開設定",
+            AppLanguage.English  => "Visibility",
+            AppLanguage.Korean   => "공개 설정",
+            _                    => "可见性"
+        };
+
+        public static string BtnVisibilityBusy => _lang switch {
+            AppLanguage.Japanese => "変更中…",
+            AppLanguage.English  => "Changing…",
+            AppLanguage.Korean   => "변경 중…",
+            _                    => "更改中…"
+        };
+
+        public static string TipVisibilityMenu => _lang switch {
+            AppLanguage.Japanese => "表示中（検索／フィルター適用後）のアバターをまとめて公開／非公開にします",
+            AppLanguage.English  => "Make every avatar currently shown (after search / filter) public or private",
+            AppLanguage.Korean   => "현재 표시된(검색/필터 적용 후) 아바타를 일괄 공개/비공개로 전환",
+            _                    => "将当前显示（搜索/筛选后）的所有模型设为公开或私有"
+        };
+
+        public static string MenuMakeShownPublic => _lang switch {
+            AppLanguage.Japanese => "表示中のアバターをすべて公開",
+            AppLanguage.English  => "Make shown avatars Public",
+            AppLanguage.Korean   => "표시된 아바타 모두 공개",
+            _                    => "将显示的模型全部设为公开"
+        };
+
+        public static string MenuMakeShownPrivate => _lang switch {
+            AppLanguage.Japanese => "表示中のアバターをすべて非公開",
+            AppLanguage.English  => "Make shown avatars Private",
+            AppLanguage.Korean   => "표시된 아바타 모두 비공개",
+            _                    => "将显示的模型全部设为私有"
+        };
+
+        public static string LblPublic => _lang switch {
+            AppLanguage.Japanese => "公開",
+            AppLanguage.English  => "Public",
+            AppLanguage.Korean   => "공개",
+            _                    => "公开"
+        };
+
+        public static string LblPrivate => _lang switch {
+            AppLanguage.Japanese => "非公開",
+            AppLanguage.English  => "Private",
+            AppLanguage.Korean   => "비공개",
+            _                    => "私有"
+        };
+
+        public static string LblVisibilityChanging => _lang switch {
+            AppLanguage.Japanese => "変更中…",
+            AppLanguage.English  => "Changing…",
+            AppLanguage.Korean   => "변경 중…",
+            _                    => "更改中…"
+        };
+
+        public static string TipMakePublic => _lang switch {
+            AppLanguage.Japanese => "非公開です — クリックで公開に切り替え",
+            AppLanguage.English  => "Private — click to make Public",
+            AppLanguage.Korean   => "비공개 — 클릭하여 공개로 전환",
+            _                    => "私有 — 点击设为公开"
+        };
+
+        public static string TipMakePrivate => _lang switch {
+            AppLanguage.Japanese => "公開中です — クリックで非公開に切り替え",
+            AppLanguage.English  => "Public — click to make Private",
+            AppLanguage.Korean   => "공개 — 클릭하여 비공개로 전환",
+            _                    => "公开 — 点击设为私有"
+        };
+
+        public static string TipVisibilityWorld => _lang switch {
+            AppLanguage.Japanese => "ワールドの公開は VRChat SDK の「Community Labs に公開」から行ってください",
+            AppLanguage.English  => "Worlds go public via Publish to Community Labs in the VRChat SDK",
+            AppLanguage.Korean   => "월드 공개는 VRChat SDK의 Community Labs 게시로 진행하세요",
+            _                    => "世界需通过 VRChat SDK 的“发布到 Community Labs”公开"
+        };
+
+        public static string BtnMakePublic => _lang switch {
+            AppLanguage.Japanese => "公開にする",
+            AppLanguage.English  => "Make Public",
+            AppLanguage.Korean   => "공개로 전환",
+            _                    => "设为公开"
+        };
+
+        public static string BtnMakePrivate => _lang switch {
+            AppLanguage.Japanese => "非公開にする",
+            AppLanguage.English  => "Make Private",
+            AppLanguage.Korean   => "비공개로 전환",
+            _                    => "设为私有"
+        };
+
+        public static string ErrNotLoggedInVisibility => _lang switch {
+            AppLanguage.Japanese => "VRChat SDK にログインしてください",
+            AppLanguage.English  => "Log in to the VRChat SDK first",
+            AppLanguage.Korean   => "먼저 VRChat SDK에 로그인하세요",
+            _                    => "请先登录 VRChat SDK"
+        };
+
+        public static string ErrCannotChangeVisibility => _lang switch {
+            AppLanguage.Japanese => "この項目は現在公開設定を変更できません",
+            AppLanguage.English  => "This item's visibility can't be changed right now",
+            AppLanguage.Korean   => "지금은 이 항목의 공개 설정을 변경할 수 없습니다",
+            _                    => "该项目当前无法更改可见性"
+        };
+
+        public static string NotifyVisibilityNothing => _lang switch {
+            AppLanguage.Japanese => "変更が必要なアバターはありません",
+            AppLanguage.English  => "No shown avatars need changing",
+            AppLanguage.Korean   => "변경할 아바타가 없습니다",
+            _                    => "没有需要更改的模型"
+        };
+
+        public static string ConfirmMakePublic(string name) => _lang switch {
+            AppLanguage.Japanese => $"「{name}」を公開にしますか？\n誰でもクローンできるようになります。",
+            AppLanguage.English  => $"Make \"{name}\" Public?\nAnyone will be able to clone it.",
+            AppLanguage.Korean   => $"\"{name}\"을(를) 공개로 전환하시겠습니까?\n누구나 복제할 수 있게 됩니다.",
+            _                    => $"确定将“{name}”设为公开吗？\n所有人都可以克隆它。"
+        };
+
+        public static string ConfirmBulkVisibility(int n, bool makePublic) => _lang switch {
+            AppLanguage.Japanese => $"{n} 体のアバターを{(makePublic ? "公開" : "非公開")}にしますか？",
+            AppLanguage.English  => $"Make {n} avatar(s) {(makePublic ? "Public" : "Private")}?",
+            AppLanguage.Korean   => $"아바타 {n}개를 {(makePublic ? "공개" : "비공개")}로 전환하시겠습니까?",
+            _                    => $"确定将 {n} 个模型设为{(makePublic ? "公开" : "私有")}吗？"
+        };
+
+        public static string NotifyVisibilityChanged(string name, string status) => _lang switch {
+            AppLanguage.Japanese => $"{name}: {status}",
+            AppLanguage.English  => $"{name} is now {status}",
+            AppLanguage.Korean   => $"{name}: {status}",
+            _                    => $"{name}：{status}"
+        };
+
+        public static string NotifyVisibilityFailed(string name, string err) => _lang switch {
+            AppLanguage.Japanese => $"{name} の変更に失敗: {err}",
+            AppLanguage.English  => $"Couldn't change {name}: {err}",
+            AppLanguage.Korean   => $"{name} 변경 실패: {err}",
+            _                    => $"{name} 更改失败：{err}"
+        };
+
+        public static string NotifyBulkVisibility(int changed, int failed, bool makePublic) => _lang switch {
+            AppLanguage.Japanese => $"{changed} 体を{(makePublic ? "公開" : "非公開")}に変更（失敗 {failed}）",
+            AppLanguage.English  => $"{changed} avatar(s) made {(makePublic ? "Public" : "Private")}, {failed} failed",
+            AppLanguage.Korean   => $"{changed}개를 {(makePublic ? "공개" : "비공개")}로 전환 (실패 {failed})",
+            _                    => $"已将 {changed} 个设为{(makePublic ? "公开" : "私有")}（失败 {failed}）"
+        };
+
+        public static string LogVisibilityChanged(string name, string status) => _lang switch {
+            AppLanguage.Japanese => $"[VRCBatchUploader] 「{name}」の公開設定: {status}",
+            AppLanguage.English  => $"[VRCBatchUploader] \"{name}\" is now {status}",
+            AppLanguage.Korean   => $"[VRCBatchUploader] \"{name}\" 공개 설정: {status}",
+            _                    => $"[VRCBatchUploader] “{name}”可见性：{status}"
+        };
+
+        public static string LogVisibilityFailed(string name, string wanted, string err) => _lang switch {
+            AppLanguage.Japanese => $"[VRCBatchUploader] 「{name}」を {wanted} にできませんでした: {err}",
+            AppLanguage.English  => $"[VRCBatchUploader] Couldn't make \"{name}\" {wanted}: {err}",
+            AppLanguage.Korean   => $"[VRCBatchUploader] \"{name}\"을(를) {wanted}(으)로 전환 실패: {err}",
+            _                    => $"[VRCBatchUploader] 无法将“{name}”设为 {wanted}：{err}"
+        };
     }
 }

@@ -1,6 +1,6 @@
 {
   "name": "com.ethanp4.vrc-batch-uploader",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "displayName": "VRC Batch Uploader",
   "description": "Unattended VRChat SDK 3.x avatar & world batch uploader with per-platform PC/Quest tracking, live VRChat status, search & filters, single-item/platform upload, and fast dependency change detection.",
   "unity": "2022.3",
